@@ -317,6 +317,20 @@ in
       };
       Install.WantedBy = [ "plasma-workspace.target" ];
     };
+
+    # plasma never tells logind the session is idle (bugs.kde.org 448942), the nightly update's suspend asks logind
+    systemd.user.services.plasma-idle-hint = {
+      Unit = {
+        Description = "Mark the session idle in logind after a minute without input";
+        PartOf = [ "plasma-workspace.target" ];
+      };
+      Service = {
+        ExecStart = "${getExe pkgs.swayidle} idlehint 60";
+        Restart = "on-failure";
+      };
+      Install.WantedBy = [ "plasma-workspace.target" ];
+    };
+
     programs.plasma = {
       enable = true;
 
