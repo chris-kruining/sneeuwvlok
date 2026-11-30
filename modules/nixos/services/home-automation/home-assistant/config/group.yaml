@@ -14,3 +14,10 @@ mood_lighting_lamps:
     - light.living_room_lamp_window_sil
     - light.living_room_lamp_tv_1
     - light.living_room_lamp_tv_2
+
+mood_lighting_work_lights:
+  name: Werklicht sfeerverlichting
+  icon: mdi:ceiling-light-multiple
+  entities:
+    - light.lamp_kitchen_counter
+    - light.entrance_light
