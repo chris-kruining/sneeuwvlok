@@ -47,6 +47,7 @@
   '';
 
   flake = config.${namespace}.services.development.nix-cache.flake;
+  llama = config.${namespace}.services.development.llama-cpp;
 in {
   options.${namespace}.system.update = {
     enable = mkEnableOption "daily updates from the nightly builds in ulmo's cache";
@@ -99,12 +100,53 @@ in {
         RestartSec = "30min";
 
         ExecStopPost = mkIf cfg.wake (toString (pkgs.writeShellScript "nixos-upgrade-sleep" ''
-          if [ -e ${state}/woke ]; then
-            rm ${state}/woke
-            # Only when nothing holds it awake, like a video playing after it was woken by hand just before
-            systemctl suspend --check-inhibitors=yes
-          fi
+          [ -e ${state}/woke ] || exit 0
+          resumed=$(cat ${state}/woke)
+          rm ${state}/woke
+          stay() {
+            echo "staying awake: $1"
+            exit 0
+          }
+
+          # Only when nobody used it since: every session on a seat went idle within two minutes of the resume and
+          # stayed idle. The desktop marks a session idle after a minute without input, until five minutes after the
+          # resume it gets the chance to
+          seated=$(loginctl list-sessions --no-legend | ${pkgs.gawk}/bin/awk '$4 != "-" { print $1 }')
+          while :; do
+            active=
+            for session in $seated; do
+              [ "$(loginctl show-session "$session" -P IdleHint)" = yes ] || active=1
+            done
+            [ -z "$active" ] && break
+            [ "$(date +%s)" -ge $((resumed + 300)) ] && stay "the session is in use"
+            sleep 10
+          done
+          for session in $seated; do
+            [ $(($(loginctl show-session "$session" -P IdleSinceHint) / 1000000)) -le $((resumed + 120)) ] || stay "the session was used after the resume"
+          done
+
+          ${optionalString config.services.pipewire.enable ''
+            # Nothing playing, a video watched without touching anything
+            for dir in /run/user/*; do
+              [ -S "$dir/pipewire-0" ] || continue
+              ${pkgs.util-linux}/bin/runuser -u "$(${pkgs.coreutils}/bin/stat -c %U "$dir")" -- \
+                ${pkgs.coreutils}/bin/env XDG_RUNTIME_DIR="$dir" ${config.services.pipewire.package}/bin/pw-dump \
+                | ${pkgs.jq}/bin/jq -e 'any(.[]; .info.props."media.class"? == "Stream/Output/Audio" and .info.state? == "running")' \
+                  >/dev/null && stay "something is playing"
+            done
+          ''}
+
+          ${optionalString llama.enable ''
+            # Nor a model in use, it stays loaded until it had no requests for a while
+            ${pkgs.curl}/bin/curl -sf -m 5 http://127.0.0.1:${toString llama.port}/models \
+              | ${pkgs.jq}/bin/jq -e 'any(.data[]; .status.value == "loaded" or .status.value == "loading")' \
+                >/dev/null && stay "llama.cpp has a model loaded"
+          ''}
+
+          systemctl suspend --ignore-inhibitors
         ''));
+        # Waiting for the session to go idle
+        TimeoutStopSec = mkIf cfg.wake "10min";
       };
 
       unitConfig = mkIf (!cfg.wake) {
@@ -125,7 +167,7 @@ in {
           # This timer woke the machine when it resumed less than five minutes ago
           resumed=$(systemctl show sleep.target -P InactiveEnterTimestamp --timestamp=unix | tr -d @)
           if [ -n "$resumed" ] && [ $(($(date +%s) - resumed)) -lt 300 ]; then
-            touch ${state}/woke
+            echo "$resumed" > ${state}/woke
 
             # The network takes a moment after a resume, and there is no retry before it suspends again
             for _ in $(seq 24); do
