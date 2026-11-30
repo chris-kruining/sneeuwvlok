@@ -49,6 +49,7 @@
       brickforge.enable = true;
       discord.enable = true;
       haruna.enable = true;
+      sweethome3d.enable = true;
       ladybird.enable = true;
       matrix.enable = true;
       obs.enable = true;
