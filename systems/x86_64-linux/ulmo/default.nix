@@ -110,7 +110,7 @@ in {
                 };
 
                 assign = {
-                  chris = ["jellyfin" "jellyfin_admin" "grafana_admin" "penpot"];
+                  chris = ["jellyfin" "jellyfin_admin" "grafana_admin" "penpot" "open_webui_admin"];
                   kaas = ["jellyfin"];
                 };
 
@@ -209,6 +209,7 @@ in {
       development = {
         forgejo.enable = true;
         nix-cache.enable = true;
+        open-webui.enable = true;
         llama-swap = {
           enable = true;
           host = "manwe";
