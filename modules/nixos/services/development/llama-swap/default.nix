@@ -107,6 +107,8 @@ in {
 
       settings = {
         healthCheckTimeout = cfg.wakeTimeout;
+        # Lists the thinking variants too, so a client's model picker offers them
+        includeAliasesInList = true;
         models = genAttrs cfg.models (model: {
           cmd = lib.getExe wake;
           proxy = upstream;
