@@ -32,7 +32,7 @@ same broadcast domain.
 curl http://ulmo:5010/v1/models
 curl --max-time 300 --no-buffer http://ulmo:5010/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"unsloth/Qwen3.6-35B-A3B-GGUF:IQ4_XS","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+  -d '{"model":"unsloth/Qwen3.8-27B-GGUF:IQ4_XS","messages":[{"role":"user","content":"Hello"}],"stream":true}'
 ```
 
 Test the second request with manwe asleep as well as awake. Inspect
@@ -60,8 +60,10 @@ connection and Assist pipeline are not configured yet. After deploying ulmo:
 1. Add the llama.cpp integration in Home Assistant, using
    `http://127.0.0.1:5010/v1` (Home Assistant and llama-swap both run on ulmo).
    No API key is required.
-2. Select `unsloth/Qwen3.6-35B-A3B-GGUF:IQ4_XS:assist`, then select its conversation
-   agent in an Assist pipeline.
+2. Select `unsloth/Qwen3.8-27B-GGUF:IQ4_XS:assist`, then select its conversation
+   agent in an Assist pipeline. It's the conversation model on manwe: a dense
+   model that fits in its vram whole, with 32k of context. The other model,
+   Qwen3.6-35B-A3B, is for coding.
    The `:assist` variant is the same model with its thinking capped at 2000
    tokens (`thinkingBudgets`), after which it is told to answer. Home
    Assistant's replies are 3000 tokens at most, so a request the model can't

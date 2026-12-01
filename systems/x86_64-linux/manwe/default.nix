@@ -26,10 +26,21 @@
     # Builds the dependencies of ulmo's pipelines, ulmo wakes it for that
     services.development.ci-deps.builderFor = ["ulmo"];
 
-    # Local models for coding agents, crush on orome reaches it over the network
+    # Local models, crush on orome codes with the first, home assistant talks with the second
     services.development.llama-cpp = {
       enable = true;
-      models = ["unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ4_XS"];
+      models = [
+        "unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ4_XS"
+        {
+          # Dense, so all of it has to be in vram, the context makes up the rest
+          model = "unsloth/Qwen3.8-27B-GGUF:UD-IQ4_XS";
+          settings = {
+            c = 32768;
+            cache-type-k = "q8_0";
+            cache-type-v = "q8_0";
+          };
+        }
+      ];
       openFirewall = true;
     };
 
