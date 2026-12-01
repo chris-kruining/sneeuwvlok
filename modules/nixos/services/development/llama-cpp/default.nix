@@ -5,7 +5,7 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types singleton genAttrs;
+  inherit (lib) mkIf mkEnableOption mkOption types singleton listToAttrs nameValuePair;
 
   cfg = config.${namespace}.services.development.llama-cpp;
 
@@ -25,11 +25,30 @@
           sleep-idle-seconds = cfg.idleSeconds;
         };
       }
-      // genAttrs cfg.models (model: {hf-repo = model;});
+      // listToAttrs (map (m: nameValuePair m.model ({hf-repo = m.model;} // m.settings)) cfg.models);
   });
 
   # llama.cpp renames a preset that has a quantization tag: the tag is uppercased and only its last `-` or `.` part
   # stays, so `repo:UD-IQ4_XS` is served as `repo:IQ4_XS` (canonical_tag in common/preset.cpp)
+  model = types.submodule {
+    options = {
+      model = mkOption {
+        type = types.str;
+        description = "The model, as Hugging Face `<repo>:<quantization>`";
+      };
+
+      settings = mkOption {
+        type = types.attrsOf (types.oneOf [types.bool types.int types.float types.str]);
+        default = {};
+        example = {
+          c = 32768;
+          cache-type-k = "q8_0";
+        };
+        description = "llama-server arguments for this model only, by their long name without dashes, over the shared ones";
+      };
+    };
+  };
+
   servedName = model: let
     parts = builtins.match "(.*):([^:]*)" model;
     tag = builtins.elemAt parts 1;
@@ -47,18 +66,24 @@ in {
     enable = mkEnableOption "a llama.cpp server for local models, with an OpenAI compatible api";
 
     models = mkOption {
-      type = types.coercedTo types.str singleton (types.listOf types.str);
+      type = types.coercedTo types.str singleton (types.listOf (types.coercedTo types.str (m: {model = m;}) model));
       default = [];
-      example = ["unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ4_XS"];
+      example = [
+        "unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ4_XS"
+        {
+          model = "unsloth/Qwen3.8-27B-GGUF:UD-IQ4_XS";
+          settings.c = 32768;
+        }
+      ];
       description = ''
-        Models to serve, as Hugging Face `<repo>:<quantization>`. Each is downloaded the first time it is asked for
+        Models to serve, as Hugging Face `<repo>:<quantization>`, or with their own settings. Each is downloaded the first time it is asked for
         and loaded on demand, one at a time. The first one is the default for clients
       '';
     };
 
     servedModels = mkOption {
       type = types.listOf types.str;
-      default = map servedName cfg.models;
+      default = map (m: servedName m.model) cfg.models;
       readOnly = true;
       description = "The ids clients ask the server for, `models` as llama.cpp names them";
     };
