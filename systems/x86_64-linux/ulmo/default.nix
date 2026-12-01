@@ -217,8 +217,13 @@ in {
           upstreamPort = inference.port;
           models = inference.servedModels;
           openFirewall = true;
-          # Home assistant's agent, its replies are 3000 tokens at most, this leaves a third of them for the answer
-          thinkingBudgets.assist = 2000;
+          thinkingBudgets = {
+            # Hatrix's event extraction, home assistant's replies are 3000 tokens at most, this leaves a third of them
+            # for the answer
+            assist = 2000;
+            # Home assistant's voice agent, a spoken reply can't wait for the model to think first
+            voice = 0;
+          };
         };
         ci-deps = {
           enable = true;

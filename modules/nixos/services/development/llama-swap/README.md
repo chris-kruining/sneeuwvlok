@@ -60,14 +60,18 @@ connection and Assist pipeline are not configured yet. After deploying ulmo:
 1. Add the llama.cpp integration in Home Assistant, using
    `http://127.0.0.1:5010/v1` (Home Assistant and llama-swap both run on ulmo).
    No API key is required.
-2. Select `unsloth/Qwen3.8-27B-GGUF:IQ4_XS:assist`, then select its conversation
+2. Select `unsloth/Qwen3.8-27B-GGUF:IQ4_XS:voice`, then select its conversation
    agent in an Assist pipeline. It's the conversation model on manwe: a dense
    model that fits in its vram whole, with 32k of context. The other model,
    Qwen3.6-35B-A3B, is for coding.
-   The `:assist` variant is the same model with its thinking capped at 2000
-   tokens (`thinkingBudgets`), after which it is told to answer. Home
-   Assistant's replies are 3000 tokens at most, so a request the model can't
-   work out still gets an answer instead of running out mid-thought.
+   The `:voice` variant is the same model without thinking (a budget of 0 in
+   `thinkingBudgets`). With thinking the first word of a reply took about 16
+   seconds, without it about 6 for a new conversation and under one for the
+   next request in it.
+   The `:assist` variant thinks for at most 2000 tokens, after which it is told
+   to answer. Home Assistant's replies are 3000 tokens at most, so a request
+   the model can't work out still gets an answer instead of running out
+   mid-thought.
 3. Enable the device-control tools and expose only the entities the assistant
    should control. Start with text requests and a small set of lights.
 

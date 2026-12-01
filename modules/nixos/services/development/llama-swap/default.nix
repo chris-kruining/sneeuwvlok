@@ -77,10 +77,14 @@ in {
     thinkingBudgets = mkOption {
       type = types.attrsOf types.ints.unsigned;
       default = {};
-      example = {assist = 2000;};
+      example = {
+        assist = 2000;
+        voice = 0;
+      };
       description = ''
         Variants of every model whose thinking is capped at this many tokens, asked for as `<model>:<name>`. After the
-        cap the model is told to answer, so a request it can't work out still gets one before the client's max_tokens
+        cap the model is told to answer, so a request it can't work out still gets one before the client's max_tokens.
+        At 0 the variant doesn't think at all
       '';
     };
   };
@@ -114,10 +118,14 @@ in {
 
           # The same running model, llama.cpp takes the cap per request
           filters.setParamsByID = lib.mapAttrs' (name: budget:
-            lib.nameValuePair "\${MODEL_ID}:${name}" {
-              thinking_budget_tokens = budget;
-              reasoning_budget_message = "Time is up, answer now in one or two sentences.";
-            })
+            lib.nameValuePair "\${MODEL_ID}:${name}" (
+              if budget == 0
+              then {chat_template_kwargs.enable_thinking = false;}
+              else {
+                thinking_budget_tokens = budget;
+                reasoning_budget_message = "Time is up, answer now in one or two sentences.";
+              }
+            ))
           cfg.thinkingBudgets;
         });
       };
