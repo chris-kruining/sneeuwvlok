@@ -127,7 +127,7 @@ in {
     # After a reboot the broker asks for the hello pin to unseal the token, through pinentry
     systemd.user.services.himmelblau-broker = {
       path = [pkgs.pinentry-qt];
-      wantedBy = ["default.target"];
+      wantedBy = ["graphical-session.target"];
     };
 
     # Only writes policy to /etc/chromium, which helium and other chromium browsers read.
