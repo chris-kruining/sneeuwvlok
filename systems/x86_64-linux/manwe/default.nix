@@ -47,7 +47,11 @@
           settings = {
             override-tensor = "per_layer_token_embd=CPU";
             cpu-moe = true;
-            moe-cache-mib = 8192;
+            moe-cache-mib = 7168;
+            # Only 10 of its 40 layers keep a kv cache, at q8_0 256k of context takes 3.2 GiB
+            c = 262144;
+            cache-type-k = "q8_0";
+            cache-type-v = "q8_0";
           };
         }
       ];
