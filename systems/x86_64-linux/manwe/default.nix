@@ -26,7 +26,7 @@
     # Builds the dependencies of ulmo's pipelines, ulmo wakes it for that
     services.development.ci-deps.builderFor = ["ulmo"];
 
-    # Local models, crush on orome codes with the first, home assistant talks with the second
+    # Local models, crush on orome codes with the first, home assistant talks with the second, Qwen4 is on trial
     services.development.llama-cpp = {
       enable = true;
       models = [
@@ -38,6 +38,16 @@
             c = 32768;
             cache-type-k = "q8_0";
             cache-type-v = "q8_0";
+          };
+        }
+        {
+          # The experts and the 10.7 GiB n-gram table stay in ram, the gpu keeps the most used experts in its cache.
+          # Not pinned, that would lock 27 of the 30 GiB
+          model = "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS";
+          settings = {
+            override-tensor = "per_layer_token_embd=CPU";
+            cpu-moe = true;
+            moe-cache-mib = 8192;
           };
         }
       ];

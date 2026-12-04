@@ -62,8 +62,12 @@ connection and Assist pipeline are not configured yet. After deploying ulmo:
    No API key is required.
 2. Select `unsloth/Qwen3.8-27B-GGUF:IQ4_XS:voice`, then select its conversation
    agent in an Assist pipeline. It's the conversation model on manwe: a dense
-   model that fits in its vram whole, with 32k of context. The other model,
-   Qwen3.6-35B-A3B, is for coding.
+   model that fits in its vram whole, with 32k of context. The other models,
+   Qwen3.6-35B-A3B for coding and Qwen4-35B-A3B on trial, don't fit in its
+   vram whole. Qwen4 keeps its experts and its 10.7 GiB n-gram table in ram,
+   with an 8 GiB cache of the most used experts on the gpu. It needs
+   llama.cpp 1.1.1, which the llama-cpp module overrides to until nixpkgs has
+   it.
    The `:voice` variant is the same model without thinking (a budget of 0 in
    `thinkingBudgets`). With thinking the first word of a reply took about 16
    seconds, without it about 6 for a new conversation and under one for the
