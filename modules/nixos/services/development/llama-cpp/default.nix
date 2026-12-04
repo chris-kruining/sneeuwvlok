@@ -134,6 +134,10 @@ in {
         assertion = cfg.models != [];
         message = "${namespace}.services.development.llama-cpp.models needs at least one model";
       }
+      {
+        assertion = cfg.backend != "rocm" || config.${namespace}.hardware.rocm.targets != [];
+        message = "${namespace}.services.development.llama-cpp's rocm backend needs a gpu ROCm supports, use the vulkan backend";
+      }
     ];
 
     services.llama-cpp = {
@@ -141,7 +145,11 @@ in {
       inherit (cfg) openFirewall;
       package =
         if cfg.backend == "rocm"
-        then pkgs.llama-cpp-rocm
+        then
+          pkgs.llama-cpp.override {
+            rocmSupport = true;
+            rocmGpuTargets = config.${namespace}.hardware.rocm.targets;
+          }
         else pkgs.llama-cpp-vulkan;
 
       settings = {
