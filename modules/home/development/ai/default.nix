@@ -71,10 +71,10 @@ in {
       });
 
       mcpServers = lib.optionalAttrs penpotMcp {
-        penpot = {
-          type = "http";
-          url = "https://${penpot.domain}/mcp/stream?userToken=\${PENPOT_MCP_TOKEN}";
-        };
+        # penpot = {
+        #   type = "http";
+        #   url = "https://${penpot.domain}/mcp/stream?userToken=\${PENPOT_MCP_TOKEN}";
+        # };
       };
 
       # Claude code writes settings.json itself as well, so the declared settings are merged into it instead of linked
@@ -151,10 +151,10 @@ in {
         # Penpot on ulmo. The key is in the url, crush expands `$(…)` when it loads, so it is read from the secret and
         # stays out of the store. Ulmo hands penpot the same key, see its penpot module
         mcp = lib.optionalAttrs penpotMcp {
-          penpot = {
-            type = "http";
-            url = "https://${penpot.domain}/mcp/stream?userToken=$(cat ${penpotToken})";
-          };
+          # penpot = {
+          #   type = "http";
+          #   url = "https://${penpot.domain}/mcp/stream?userToken=$(cat ${penpotToken})";
+          # };
         };
       };
     };
