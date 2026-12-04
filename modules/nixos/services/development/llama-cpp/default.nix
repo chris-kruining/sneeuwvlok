@@ -49,6 +49,23 @@
     };
   };
 
+  # Qwen4 needs 1.1.1, nixos-unstable is still on 1.1.0. Once it catches up the override is a no-op and can go
+  withQwen4 = package:
+    if lib.versionAtLeast package.version "1.1.1"
+    then package
+    else
+      package.overrideAttrs {
+        version = "1.1.1";
+        src = pkgs.fetchFromGitHub {
+          owner = "ggml-org";
+          repo = "llama.cpp";
+          tag = "v1.1.1";
+          hash = "sha256-TbaztJwADE4M3BsdAQ/tz44UuzHWDRU6uWZWInzjgLw=";
+        };
+        npmRoot = "ui/apps/chat";
+        npmDepsHash = "sha256-ogXf1Ay3TnCLbkMcXVHdZhxL3PzJdlMT+RyXpcy/Qrw=";
+      };
+
   servedName = model: let
     parts = builtins.match "(.*):([^:]*)" model;
     tag = builtins.elemAt parts 1;
@@ -143,14 +160,15 @@ in {
     services.llama-cpp = {
       enable = true;
       inherit (cfg) openFirewall;
-      package =
+      package = withQwen4 (
         if cfg.backend == "rocm"
         then
           pkgs.llama-cpp.override {
             rocmSupport = true;
             rocmGpuTargets = config.${namespace}.hardware.rocm.targets;
           }
-        else pkgs.llama-cpp-vulkan;
+        else pkgs.llama-cpp-vulkan
+      );
 
       settings = {
         host =
