@@ -3,6 +3,8 @@
 Ulmo serves the OpenAI-compatible API at `http://ulmo:5010/v1`. Manwe still runs
 llama.cpp and keeps the models on its own disk. The model IDs on ulmo come from
 the ids manwe's llama.cpp serves its presets under (`servedModels`), so clients use the same IDs on either endpoint.
+`/v1/models` lists each model's context size as `meta.n_ctx`, the way llama.cpp does, so clients like crush know
+it without waking manwe.
 
 On the first inference request, llama-swap starts a local wake helper. If manwe's
 `/health` does not answer successfully, the helper sends a Wake-on-LAN packet.

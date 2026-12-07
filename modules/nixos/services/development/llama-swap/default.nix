@@ -5,7 +5,7 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types singleton genAttrs escapeShellArg;
+  inherit (lib) mkIf mkEnableOption mkOption types mapAttrs escapeShellArg;
 
   cfg = config.${namespace}.services.development.llama-swap;
   upstream = "http://${cfg.host}:${toString cfg.upstreamPort}";
@@ -51,9 +51,9 @@ in {
     };
 
     models = mkOption {
-      type = types.coercedTo types.str singleton (types.listOf types.str);
-      default = [];
-      description = "Model IDs advertised to clients, matching the presets on the remote llama.cpp router";
+      type = types.attrsOf types.ints.positive;
+      default = {};
+      description = "Model IDs advertised to clients, matching the presets on the remote llama.cpp router, with their tokens of context";
     };
 
     port = mkOption {
@@ -92,7 +92,7 @@ in {
   config = mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.models != [];
+        assertion = cfg.models != {};
         message = "${namespace}.services.development.llama-swap.models needs at least one model";
       }
     ];
@@ -109,27 +109,31 @@ in {
         healthCheckTimeout = cfg.wakeTimeout;
         # Lists the thinking variants too, so a client's model picker offers them
         includeAliasesInList = true;
-        models = genAttrs cfg.models (model: {
-          cmd = lib.getExe wake;
-          proxy = upstream;
-          checkEndpoint = "/health";
-          useModelName = model;
-          # Re-arm the wake check between bursts. This only stops the local sleep process;
-          # model loading and VRAM idle unloading remain with the remote llama.cpp router.
-          ttl = 1;
+        models =
+          mapAttrs (model: context: {
+            cmd = lib.getExe wake;
+            proxy = upstream;
+            checkEndpoint = "/health";
+            useModelName = model;
+            # Listed as the model's n_ctx, which clients like crush read their context window from
+            capabilities.context = context;
+            # Re-arm the wake check between bursts. This only stops the local sleep process;
+            # model loading and VRAM idle unloading remain with the remote llama.cpp router.
+            ttl = 1;
 
-          # The same running model, llama.cpp takes the cap per request
-          filters.setParamsByID = lib.mapAttrs' (name: budget:
-            lib.nameValuePair "\${MODEL_ID}:${name}" (
-              if budget == 0
-              then {chat_template_kwargs.enable_thinking = false;}
-              else {
-                thinking_budget_tokens = budget;
-                reasoning_budget_message = "Time is up, answer now in one or two sentences.";
-              }
-            ))
-          cfg.thinkingBudgets;
-        });
+            # The same running model, llama.cpp takes the cap per request
+            filters.setParamsByID = lib.mapAttrs' (name: budget:
+              lib.nameValuePair "\${MODEL_ID}:${name}" (
+                if budget == 0
+                then {chat_template_kwargs.enable_thinking = false;}
+                else {
+                  thinking_budget_tokens = budget;
+                  reasoning_budget_message = "Time is up, answer now in one or two sentences.";
+                }
+              ))
+            cfg.thinkingBudgets;
+          })
+          cfg.models;
       };
     };
   };

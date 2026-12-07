@@ -39,6 +39,7 @@
         local = {
           enable = true;
           host = "localhost";
+          inherit (osConfig.sneeuwvlok.services.development.llama-cpp) port;
         };
       };
     };

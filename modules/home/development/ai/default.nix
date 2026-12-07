@@ -21,6 +21,7 @@
   });
 
   penpot = inputs.self.nixosConfigurations.ulmo.config.${namespace}.services.development.penpot;
+  llama-swap = inputs.self.nixosConfigurations.ulmo.config.${namespace}.services.development.llama-swap;
   penpotToken = osConfig.sops.secrets."penpot/mcp_token".path or null;
   penpotMcp = penpot.enable && penpotToken != null;
 in {
@@ -32,14 +33,14 @@ in {
 
       host = mkOption {
         type = types.str;
-        default = "manwe";
-        description = "The machine running the llama.cpp server, its name resolves through the router at home and over the vpn";
+        default = "ulmo";
+        description = "The machine serving the models, ulmo's llama-swap wakes manwe for them. Its name resolves through the router at home and over the vpn";
       };
 
       port = mkOption {
         type = types.port;
-        default = 8080;
-        description = "The port of the llama.cpp server";
+        default = llama-swap.port;
+        description = "The port of the OpenAI compatible api";
       };
     };
   };

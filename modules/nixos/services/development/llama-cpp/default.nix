@@ -99,10 +99,10 @@ in {
     };
 
     servedModels = mkOption {
-      type = types.listOf types.str;
-      default = map (m: servedName m.model) cfg.models;
+      type = types.attrsOf types.ints.positive;
+      default = listToAttrs (map (m: nameValuePair (servedName m.model) (m.settings.c or cfg.contextSize)) cfg.models);
       readOnly = true;
-      description = "The ids clients ask the server for, `models` as llama.cpp names them";
+      description = "The ids clients ask the server for, `models` as llama.cpp names them, with their tokens of context";
     };
 
     backend = mkOption {

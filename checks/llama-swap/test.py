@@ -109,7 +109,9 @@ with open("proxy.log", "w") as log:
                 return False
 
         wait_for(listening)
-        assert get("/v1/models")["data"][0]["id"] == "test/model"
+        listed = get("/v1/models")["data"][0]
+        assert listed["id"] == "test/model"
+        assert listed["meta"]["n_ctx"] == 4096, "Clients read the context window from n_ctx"
         assert not wakes(), "Listing models must not wake the host"
         print("PASS model discovery without wake", flush=True)
 

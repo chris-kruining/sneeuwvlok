@@ -22,7 +22,7 @@
           upstreamPort = 18081;
           macAddress = "02:00:00:00:00:01";
           broadcastAddress = "127.0.0.1";
-          models = ["test/model"];
+          models."test/model" = 4096;
           wakeTimeout = 15;
         };
       }
