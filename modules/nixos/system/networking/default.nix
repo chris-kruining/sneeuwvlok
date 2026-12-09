@@ -19,6 +19,12 @@ in
       networkmanager = {
         enable = true;
         wifi.backend = "wpa_supplicant";
+
+        settings.connectivity = {
+          uri = "http://nmcheck.gnome.org/check_network_status.txt";
+          response = "NetworkManager is online";
+          interval = 300;
+        };
       };
     };
   };
