@@ -29,7 +29,7 @@ if git -C "$main" show-ref --verify --quiet "refs/heads/$branch"; then
 fi
 
 case "$agent" in
-  copilot) argv='["copilot","--yolo"]' ;;
+  copilot) argv='["copilot","--yolo","-i"]' ;;
   claude) argv='["claude","--dangerously-skip-permissions"]' ;;
   *) echo "error: unknown agent $agent" >&2; exit 1 ;;
 esac
