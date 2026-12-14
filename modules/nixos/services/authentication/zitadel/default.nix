@@ -704,6 +704,10 @@ in
     services = {
       zitadel = {
         enable = true;
+        # nixpkgs' module runs it through getExe, but the package doesn't name its main program. Once it does, this can go
+        package = pkgs.zitadel.overrideAttrs (old: {
+          meta = old.meta // {mainProgram = "zitadel";};
+        });
         openFirewall = true;
         masterKeyFile = config.sops.secrets."zitadel/masterKey".path;
         tlsMode = "external";
