@@ -85,6 +85,11 @@ in {
                       title = "Penpot";
                       url = "https://${config.${namespace}.services.development.penpot.domain}";
                       icon = "sh:penpot";
+                    }
+                    ++ lib.optional config.${namespace}.services.development.open-webui.enable {
+                      title = "Open WebUI";
+                      url = "https://${config.${namespace}.services.development.open-webui.domain}";
+                      icon = "sh:open-webui";
                     };
                   }
                   {
