@@ -48,6 +48,32 @@ warm requests, concurrent cold requests, streaming, re-arming and wake timeouts:
 nix build --no-link path:.#checks.x86_64-linux.llama-swap
 ```
 
+## Images
+
+Manwe also serves an image model, Qwen-Image-2.1's turbo variant, through
+stable-diffusion.cpp's `sd-server`, on ulmo as `qwen-image` at
+`/v1/images/generations`. The model is left out of `/v1/models`, which chat
+clients read as their list of language models; Open WebUI asks for it by id.
+
+The server isn't running until it's asked for. On manwe a socket on port 8081
+starts it on the first request. Starting it first unloads llama.cpp's model,
+because the two don't fit in the vram together, then loads the image model and
+only then answers. After `idleSeconds` without a request it stops again, and
+the model's memory is free. A chat request while it's running still loads its
+model in llama.cpp. Each part of the image model is on the gpu only while it
+runs, but the two together can still run out of memory.
+
+The weights (13 GiB) are downloaded once at boot into
+`/var/lib/stable-diffusion-cpp`, checked against their sha256. Swapping the
+model deletes the previous weights.
+
+```sh
+curl --max-time 600 http://ulmo:5010/v1/images/generations \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen-image","prompt":"a lovely cat holding a sign that says hello","size":"1024x1024"}' \
+  | jq -r '.data[0].b64_json' | base64 -d > cat.png
+```
+
 ## Home Assistant
 
 The pinned Home Assistant (2026.10.4) includes the native

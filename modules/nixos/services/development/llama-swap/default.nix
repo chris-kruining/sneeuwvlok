@@ -56,6 +56,15 @@ in {
       description = "Model IDs advertised to clients, matching the presets on the remote llama.cpp router, with their tokens of context";
     };
 
+    imageModels = mkOption {
+      type = types.attrsOf types.port;
+      default = {};
+      description = ''
+        Image models on the same remote machine, served by stable-diffusion.cpp, by the id clients ask for with the port
+        that starts its server. Left out of `/v1/models`, which chat clients take for language models
+      '';
+    };
+
     port = mkOption {
       type = types.port;
       default = 5010;
@@ -133,7 +142,16 @@ in {
               ))
             cfg.thinkingBudgets;
           })
-          cfg.models;
+          cfg.models
+          // mapAttrs (model: port: {
+            cmd = lib.getExe wake;
+            proxy = "http://${cfg.host}:${toString port}";
+            # The first request on the port starts the server, which answers once the model is loaded
+            checkEndpoint = "/";
+            ttl = 1;
+            unlisted = true;
+          })
+          cfg.imageModels;
       };
     };
   };
