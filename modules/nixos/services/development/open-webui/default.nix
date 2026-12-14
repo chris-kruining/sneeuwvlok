@@ -11,8 +11,7 @@
   oidc = zitadel.organization.nix.project.ulmo.application.open_webui;
   llama-swap = config.${namespace}.services.development.llama-swap;
 
-  # Only reachable on the local network (or over the vpn)
-  rootUrl = "http://${config.networking.hostName}:${toString cfg.port}";
+  rootUrl = "https://${cfg.domain}";
   callback = "${rootUrl}/oauth/oidc/login/callback";
 
   roles = {
@@ -28,10 +27,16 @@ in {
   options.${namespace}.services.development.open-webui = {
     enable = mkEnableOption "Open WebUI, a chat ui for the local models behind llama-swap";
 
+    domain = mkOption {
+      type = types.str;
+      default = "ai.kruining.eu";
+      description = "The domain caddy serves Open WebUI at";
+    };
+
     port = mkOption {
       type = types.port;
       default = 5030;
-      description = "The port of the web ui";
+      description = "The loopback port of the web ui behind caddy";
     };
   };
 
@@ -43,53 +48,58 @@ in {
       }
     ];
 
-    ${namespace}.services.authentication.zitadel.organization.nix = {
-      project.ulmo = {
-        role = genAttrs (attrValues roles) (_: {group = "open-webui";});
+    ${namespace}.services = {
+      authentication.zitadel.organization.nix = {
+        project.ulmo = {
+          role = genAttrs (attrValues roles) (_: {group = "open-webui";});
 
-        application.open_webui = {
-          redirectUris = [callback];
-          grantTypes = ["authorizationCode"];
-          responseTypes = ["code"];
-          # The redirect uri is plain http
-          devMode = true;
-          exportMap = {
-            client_id = "OAUTH_CLIENT_ID";
-            client_secret = "OAUTH_CLIENT_SECRET";
+          application.open_webui = {
+            redirectUris = [callback];
+            grantTypes = ["authorizationCode"];
+            responseTypes = ["code"];
+            exportMap = {
+              client_id = "OAUTH_CLIENT_ID";
+              client_secret = "OAUTH_CLIENT_SECRET";
+            };
+            restartUnits = ["open-webui.service"];
           };
-          restartUnits = ["open-webui.service"];
         };
+
+        # Always sets the claim, also when empty: without it open webui lets a new user in as `pending` instead of refusing
+        action.openWebuiRoles = {
+          script = ''
+            (ctx, api) => {
+              const roles = (ctx.v1.user.grants ? ctx.v1.user.grants.grants : [])
+                .filter(grant => grant.projectId === '${"$"}{zitadel_project.nix_ulmo.id}')
+                .flatMap(grant => grant.roles)
+                .filter(role => ${builtins.toJSON (attrValues roles)}.includes(role));
+
+              api.v1.claims.setClaim('${rolesClaim}', roles.join(','));
+            }
+          '';
+        };
+
+        triggers = [
+          {
+            flowType = "customiseToken";
+            triggerType = "preUserinfoCreation";
+            actions = ["openWebuiRoles"];
+          }
+        ];
       };
 
-      # Always sets the claim, also when empty: without it open webui lets a new user in as `pending` instead of refusing
-      action.openWebuiRoles = {
-        script = ''
-          (ctx, api) => {
-            const roles = (ctx.v1.user.grants ? ctx.v1.user.grants.grants : [])
-              .filter(grant => grant.projectId === '${"$"}{zitadel_project.nix_ulmo.id}')
-              .flatMap(grant => grant.roles)
-              .filter(role => ${builtins.toJSON (attrValues roles)}.includes(role));
-
-            api.v1.claims.setClaim('${rolesClaim}', roles.join(','));
-          }
+      networking.caddy = {
+        hosts.${cfg.domain} = ''
+          reverse_proxy http://127.0.0.1:${toString cfg.port}
         '';
       };
-
-      triggers = [
-        {
-          flowType = "customiseToken";
-          triggerType = "preUserinfoCreation";
-          actions = ["openWebuiRoles"];
-        }
-      ];
     };
 
     services = {
       open-webui = {
         enable = true;
-        host = "0.0.0.0";
+        host = "127.0.0.1";
         inherit (cfg) port;
-        openFirewall = true;
         # The client id and secret, written by tofu-zitadel
         environmentFile = "${oidc.directory}/env";
 
