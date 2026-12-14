@@ -20,6 +20,11 @@
     allowedUrls = ["https://aws.amazon.com"];
     # Lets the agent start a fresh context itself once a task is done, so long sessions don't keep dragging the old one along
     contextManagementTools = true;
+    # Subagents that don't need opus, explore already runs on a lightweight model by default
+    subagents.agents = {
+      research.model = "Menicon-Cloud-Services/MJ_Anthropic_API/claude-sonnet-5-5";
+      general-purpose.model = "Menicon-Cloud-Services/MJ_Anthropic_API/claude-sonnet-5-5";
+    };
   });
 
   penpot = inputs.self.nixosConfigurations.ulmo.config.${namespace}.services.development.penpot;
