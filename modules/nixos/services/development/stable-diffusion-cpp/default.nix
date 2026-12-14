@@ -87,6 +87,9 @@
       # Each part of the model is on the gpu only while it runs, the vram is free between images
       "--offload-to-cpu"
     ]
+    # Against dns rebinding the server refuses a host header that's a name other than localhost, clients on the
+    # network ask for it by the machine's name
+    ++ optionals cfg.openFirewall ["--cors-origins" "http://${config.networking.hostName}:${toString cfg.port}"]
     ++ lib.concatLists (mapAttrsToList (name: value:
       if value == true
       then ["--${name}"]
