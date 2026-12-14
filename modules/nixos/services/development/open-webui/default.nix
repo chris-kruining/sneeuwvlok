@@ -224,6 +224,10 @@ in {
         done
         ${config.services.postgresql.package}/bin/psql --quiet "dbname=${db} host=/run/postgresql" --file ${modelsSql}
       '';
+
+      # The wait above counts towards it. Starting alongside every other service, at boot or after a switch, took
+      # open-webui over the default 90 seconds
+      serviceConfig.TimeoutStartSec = "10min";
     };
   };
 }
