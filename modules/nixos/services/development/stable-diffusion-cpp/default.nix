@@ -46,7 +46,7 @@
     text = ''
       ${concatMapStringsSep "\n" (f: ''
           if [ ! -e ${escapeShellArg (path f)} ]; then
-            curl --fail --location --retry 5 --continue-at - --output ${escapeShellArg "${path f}.part"} ${escapeShellArg f.url}
+            curl --fail --location --retry 10 --retry-all-errors --retry-delay 15 --continue-at - --output ${escapeShellArg "${path f}.part"} ${escapeShellArg f.url}
             echo ${escapeShellArg "${f.sha256}  ${path f}.part"} | sha256sum --check --quiet
             mv ${escapeShellArg "${path f}.part"} ${escapeShellArg (path f)}
           fi
