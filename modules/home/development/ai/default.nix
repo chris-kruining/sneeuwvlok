@@ -18,6 +18,8 @@
   copilotSettings = pkgs.writeText "copilot-settings.json" (builtins.toJSON {
     model = "Menicon-Cloud-Services/MJ_Anthropic_API/claude-opus-5-5";
     allowedUrls = ["https://aws.amazon.com"];
+    # Lets the agent start a fresh context itself once a task is done, so long sessions don't keep dragging the old one along
+    contextManagementTools = true;
   });
 
   penpot = inputs.self.nixosConfigurations.ulmo.config.${namespace}.services.development.penpot;
@@ -55,6 +57,9 @@ in {
       # Claude code reads pasted images through `wl-paste`, copilot has its own clipboard access
       wl-clipboard
     ];
+
+    # Compact at half the context window instead of 0.8, every call resends the whole context so a smaller one is cheaper
+    home.sessionVariables.COPILOT_BACKGROUND_COMPACTION_THRESHOLD = "0.5";
 
     programs.claude-code = {
       enable = true;
