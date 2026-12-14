@@ -31,7 +31,11 @@ in {
       enable = true;
       address = "0.0.0.0";
       inherit (cfg) port;
+      feedKeyFile = config.sops.secrets."brickforge/feed_key".path;
+      firstCut = "2027-01-08";
     };
+
+    sops.secrets."brickforge/feed_key" = {};
 
     # Public as brickforge.kruining.eu, the port stays open for the LAN and the VPN
     networking.firewall.allowedTCPPorts = [cfg.port];
