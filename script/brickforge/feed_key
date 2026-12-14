@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# The site signs its release-channel feeds with it. Only the key line of an unencrypted minisign secret key, `vars set`
+# keeps a value on one line
+(
+  dir=$(mktemp -d)
+  trap 'rm -rf "$dir"' EXIT
+  nix shell nixpkgs#minisign -c minisign -G -W -p "$dir/feed.pub" -s "$dir/feed.key" > /dev/null
+  sed -n 2p "$dir/feed.key"
+)
