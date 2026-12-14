@@ -63,6 +63,11 @@ the model's memory is free. A chat request while it's running still loads its
 model in llama.cpp. Each part of the image model is on the gpu only while it
 runs, but the two together can still run out of memory.
 
+`sd-server` refuses a request whose `Host` is a name it doesn't know, against
+DNS rebinding, and llama-swap passes on the `Host` its own clients used. Manwe
+lists ulmo's names (`ulmo`, `ulmo.arda`) in the module's `hosts`; ulmo by any
+other name only works by its IP address.
+
 The weights (13 GiB) are downloaded once at boot into
 `/var/lib/stable-diffusion-cpp`, checked against their sha256. Swapping the
 model deletes the previous weights.

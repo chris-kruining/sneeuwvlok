@@ -1,4 +1,6 @@
-{ pkgs, ...}: {
+{ pkgs, inputs, ...}: let
+  proxy = inputs.self.nixosConfigurations.ulmo.config.sneeuwvlok.services.development.llama-swap;
+in {
   imports = [
     ./disks.nix
     ./hardware.nix
@@ -83,6 +85,8 @@
         sampling-method = "euler";
       };
       openFirewall = true;
+      # Ulmo's llama-swap passes on the host header its clients used
+      hosts = map (name: "${name}:${toString proxy.port}") ["ulmo" "ulmo.arda"];
     };
 
     # Wakes up after ulmo's nightly build, updates and goes back to sleep

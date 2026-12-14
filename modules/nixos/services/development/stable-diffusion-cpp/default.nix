@@ -14,6 +14,11 @@
   dir = "/var/lib/${user}";
   internal = "http://127.0.0.1:${toString cfg.internalPort}";
 
+  # Against dns rebinding the server refuses a host header that's a name other than localhost, unless it's one of these
+  hosts =
+    optionals cfg.openFirewall (map (name: "${name}:${toString cfg.port}") [config.networking.hostName "${config.networking.hostName}.arda"])
+    ++ cfg.hosts;
+
   file = types.submodule {
     options = {
       url = mkOption {
@@ -87,9 +92,7 @@
       # Each part of the model is on the gpu only while it runs, the vram is free between images
       "--offload-to-cpu"
     ]
-    # Against dns rebinding the server refuses a host header that's a name other than localhost, clients on the
-    # network ask for it by the machine's name
-    ++ optionals cfg.openFirewall ["--cors-origins" "http://${config.networking.hostName}:${toString cfg.port}"]
+    ++ optionals (hosts != []) ["--cors-origins" (concatMapStringsSep "," (host: "http://${host}") hosts)]
     ++ lib.concatLists (mapAttrsToList (name: value:
       if value == true
       then ["--${name}"]
@@ -160,6 +163,16 @@ in {
       type = types.bool;
       default = false;
       description = "Listen on the network instead of only on this machine, for the other machines at home and over the vpn";
+    };
+
+    hosts = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["ulmo:5010"];
+      description = ''
+        Other names, with their port, the server is asked for by. Ip addresses, localhost and this machine's own names
+        always work. A proxy that passes on its clients' host header, like llama-swap, needs the names it's reached by
+      '';
     };
   };
 
