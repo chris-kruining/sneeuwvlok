@@ -2,9 +2,10 @@
   config,
   lib,
   namespace,
+  pkgs,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types attrValues genAttrs concatStringsSep;
+  inherit (lib) mkIf mkEnableOption mkOption types attrValues attrNames genAttrs concatStringsSep concatMap optionalString replaceStrings getExe;
 
   cfg = config.${namespace}.services.development.open-webui;
   zitadel = config.${namespace}.services.authentication.zitadel;
@@ -23,6 +24,37 @@
   rolesClaim = "nix:open_webui:roles";
 
   db = "open-webui";
+
+  # Every id llama-swap lists, the thinking variants included
+  served = concatMap (model: [model] ++ map (variant: "${model}:${variant}") (attrNames llama-swap.thinkingBudgets)) (attrNames llama-swap.models);
+  shown = id: cfg.models ? ${id};
+
+  quote = value: "'${replaceStrings ["'"] ["''"] value}'";
+  values = f: ids: concatStringsSep ",\n  " (map f ids);
+
+  # A row with the id of an upstream model overrides it, with its name, or with is_active false it is gone for everyone.
+  # A shown row needs a read grant for every signed in user, or only admins see it
+  modelsSql = pkgs.writeText "open-webui-models.sql" ''
+    \set ON_ERROR_STOP on
+    begin;
+
+    insert into model (id, user_id, name, params, meta, is_active, created_at, updated_at)
+    select id, ''', name, '{}', '{}', active, now, now
+    from (values
+      ${values (id: "(${quote id}, ${quote (cfg.models.${id} or id)}, ${lib.boolToString (shown id)})") served}
+    ) as m(id, name, active), (select extract(epoch from now())::bigint as now) as t
+    on conflict (id) do update set name = excluded.name, is_active = excluded.is_active, updated_at = excluded.updated_at;
+    ${optionalString (cfg.models != {}) ''
+
+      insert into access_grant (id, resource_type, resource_id, principal_type, principal_id, permission, created_at)
+      select md5('model:' || id), 'model', id, 'user', '*', 'read', extract(epoch from now())::bigint
+      from (values
+        ${values (id: "(${quote id})") (attrNames cfg.models)}
+      ) as m(id)
+      on conflict on constraint uq_access_grant_grant do nothing;
+    ''}
+    commit;
+  '';
 in {
   options.${namespace}.services.development.open-webui = {
     enable = mkEnableOption "Open WebUI, a chat ui for the local models behind llama-swap";
@@ -31,6 +63,13 @@ in {
       type = types.str;
       default = "ai.kruining.eu";
       description = "The domain caddy serves Open WebUI at";
+    };
+
+    models = mkOption {
+      type = types.attrsOf types.str;
+      default = {};
+      example = {"unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";};
+      description = "The models of llama-swap to offer, with the name they are shown under. Every other one is hidden";
     };
 
     port = mkOption {
@@ -45,6 +84,10 @@ in {
       {
         assertion = llama-swap.enable;
         message = "${namespace}.services.development.open-webui talks to the models through llama-swap on this machine";
+      }
+      {
+        assertion = lib.all (id: lib.elem id served) (attrNames cfg.models);
+        message = "${namespace}.services.development.open-webui.models has a model llama-swap doesn't list";
       }
     ];
 
@@ -154,6 +197,14 @@ in {
     systemd.services.open-webui = {
       after = ["postgresql.service"];
       requires = ["postgresql.service"];
+
+      # Open WebUI creates and migrates its tables before it answers on /health
+      postStart = ''
+        until ${getExe pkgs.curl} --silent --fail --output /dev/null http://127.0.0.1:${toString cfg.port}/health; do
+          sleep 1
+        done
+        ${config.services.postgresql.package}/bin/psql --quiet "dbname=${db} host=/run/postgresql" --file ${modelsSql}
+      '';
     };
   };
 }

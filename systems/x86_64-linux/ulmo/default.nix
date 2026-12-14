@@ -209,7 +209,11 @@ in {
       development = {
         forgejo.enable = true;
         nix-cache.enable = true;
-        open-webui.enable = true;
+        open-webui = {
+          enable = true;
+          # The latest model of each vendor, by the vendor's name
+          models."unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";
+        };
         llama-swap = {
           enable = true;
           host = "manwe";
