@@ -214,6 +214,7 @@ in {
           enable = true;
           # The latest model of each vendor, by the vendor's name
           models."unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";
+          imageModel = images.name;
         };
         llama-swap = {
           enable = true;

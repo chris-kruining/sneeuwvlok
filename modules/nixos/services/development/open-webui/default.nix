@@ -72,6 +72,12 @@ in {
       description = "The models of llama-swap to offer, with the name they are shown under. Every other one is hidden";
     };
 
+    imageModel = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      description = "The image model of llama-swap that generates images in chats";
+    };
+
     port = mkOption {
       type = types.port;
       default = 5030;
@@ -88,6 +94,10 @@ in {
       {
         assertion = lib.all (id: lib.elem id served) (attrNames cfg.models);
         message = "${namespace}.services.development.open-webui.models has a model llama-swap doesn't list";
+      }
+      {
+        assertion = cfg.imageModel == null || llama-swap.imageModels ? ${cfg.imageModel};
+        message = "${namespace}.services.development.open-webui.imageModel isn't one of llama-swap's image models";
       }
     ];
 
@@ -167,6 +177,7 @@ in {
           ENABLE_AUTOCOMPLETE_GENERATION = "False";
           ENABLE_SEARCH_QUERY_GENERATION = "False";
           ENABLE_RETRIEVAL_QUERY_GENERATION = "False";
+          ENABLE_IMAGE_PROMPT_GENERATION = "False";
 
           # Zitadel is the only way in
           ENABLE_SIGNUP = "False";
@@ -180,6 +191,14 @@ in {
           OAUTH_ROLES_CLAIM = rolesClaim;
           OAUTH_ALLOWED_ROLES = concatStringsSep "," (attrValues roles);
           OAUTH_ADMIN_ROLES = roles.admin;
+        }
+        // lib.optionalAttrs (cfg.imageModel != null) {
+          # Through llama-swap like the chat models, at OPENAI_API_BASE_URL
+          ENABLE_IMAGE_GENERATION = "True";
+          IMAGE_GENERATION_ENGINE = "openai";
+          IMAGE_GENERATION_MODEL = cfg.imageModel;
+          # stable-diffusion.cpp wants sides divisible by 32
+          IMAGE_SIZE = "1024x1024";
         };
       };
 
