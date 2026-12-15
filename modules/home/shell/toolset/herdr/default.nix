@@ -87,14 +87,18 @@ in
       # Otherwise hc and the app start it themselves, inside whatever started them. Its terminals run in their own
       # hc-hold-* units, so restarting it (a switch) keeps them running. hc turns on linger itself when it's off
       systemd.user.services.herdr-core = {
-        Unit.Description = "Herdr core";
+        Unit = {
+          Description = "Herdr core";
+        } // lib.optionalAttrs cfg.app.enable {
+          After = [ "graphical-session.target" ];
+        };
         Service = {
           Type = "exec";
           ExecStart = "${getExe' pkgs.herdr-core "herdr-core"} serve";
           Restart = "on-failure";
           Environment = [ "SHELL=${getExe pkgs.${config.${namespace}.defaults.shell}}" ];
         };
-        Install.WantedBy = [ "default.target" ];
+        Install.WantedBy = [ (if cfg.app.enable then "graphical-session.target" else "default.target") ];
       };
     })
 
