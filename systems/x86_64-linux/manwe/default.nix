@@ -132,6 +132,16 @@ in {
             cache-type-v = "q8_0";
           };
         }
+        {
+          model = "bartowski/TheDrummer_Orion-26B-A4B-v1.1-GGUF:Q5_K_M";
+          settings = {
+            cpu-moe = true;
+            moe-cache-mib = 7168;
+            c = 32768;
+            cache-type-k = "q8_0";
+            cache-type-v = "q8_0";
+          };
+        }
       ];
       # Only ulmo, which wakes manwe for every request (a fixed address on the udm)
       clients = ["192.168.1.3"];
@@ -146,28 +156,50 @@ in {
 
     services.development.stable-diffusion-cpp = {
       enable = true;
-      name = "qwen-image";
-      # Qwen-Image-2.1's turbo variant, 8 steps without cfg instead of about 20 with it, so an image takes a fifth of the time
-      files = {
-        diffusionModel = {
-          url = "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/bd53e520a64472adaff780da0b2f2d7eb1605e30/qwen-image-2.1-turbo-Q8_0.gguf";
-          sha256 = "399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712";
+      models.qwen-image = {
+        # Qwen-Image-2.1's turbo variant, 8 steps without cfg instead of about 20 with it, so an image takes a fifth of the time
+        files = {
+          diffusion-model = {
+            url = "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/bd53e520a64472adaff780da0b2f2d7eb1605e30/qwen-image-2.1-turbo-Q8_0.gguf";
+            sha256 = "399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712";
+          };
+          llm = {
+            url = "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/Qwen3VL-8B-Instruct-Q4_K_M.gguf";
+            sha256 = "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2";
+          };
+          vae = {
+            url = "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors";
+            sha256 = "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9";
+          };
         };
-        textEncoder = {
-          url = "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/Qwen3VL-8B-Instruct-Q4_K_M.gguf";
-          sha256 = "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2";
-        };
-        vae = {
-          url = "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors";
-          sha256 = "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9";
+        settings = {
+          sigmas = "qwen-image-2.1-turbo";
+          steps = 8;
+          cfg-scale = 1.0;
+          sampling-method = "euler";
         };
       };
-      settings = {
-        sigmas = "qwen-image-2.1-turbo";
-        steps = 8;
-        cfg-scale = 1.0;
-        sampling-method = "euler";
+
+      models.chroma = {
+        files = {
+          diffusion-model = {
+            url = hf "silveroxides/Chroma1-HD-GGUF" "d3b77bf4eb5b84c0b50e9a1e83f6e8074ed85f82" "Chroma1-HD-Q8_0.gguf";
+            sha256 = "8c8d66177bfc584573dd21584399ebc1f00bde60acbbc48ac3cc8f58f10c6094";
+          };
+          t5xxl = {
+            url = hf "city96/t5-v1_1-xxl-encoder-gguf" "005a6ea51a7d0b84d677b3e633bb52a8c85a83d9" "t5-v1_1-xxl-encoder-Q8_0.gguf";
+            sha256 = "9ec60f6028534b7fe5af439fcb535d75a68592a9ca3fcdeb175ef89e3ee99825";
+          };
+          vae = {inherit (fluxVae) url sha256;};
+        };
+        settings = {
+          model-args = "chroma_use_dit_mask=false";
+          steps = 28;
+          cfg-scale = 4.0;
+          sampling-method = "euler";
+        };
       };
+
       # Ulmo's llama-swap passes on the host header its clients used
       hosts = map (name: "${name}:${toString proxy.port}") ["ulmo" "ulmo.arda"];
     };

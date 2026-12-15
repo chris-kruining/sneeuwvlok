@@ -31,6 +31,45 @@
   shown = id: cfg.models ? ${id};
 
   quote = value: "'${replaceStrings ["'"] ["''"] value}'";
+
+  imageConnection = "llama-swap";
+  imageConnections = [
+    {
+      id = imageConnection;
+      name = "llama-swap";
+      type = "openai";
+      url = api;
+      key = "";
+      config = {
+        enable = true;
+        capabilities = {
+          image_generation = true;
+          image_edit = false;
+        };
+        model_ids = cfg.imageModels;
+        access_grants = [
+          {
+            principal_type = "user";
+            principal_id = "*";
+            permission = "read";
+          }
+        ];
+        auth_type = "none";
+        headers = {};
+        # stable-diffusion.cpp wants sides divisible by 32
+        size = "1024x1024";
+        edit_size = "";
+        steps = null;
+        api_version = "";
+        params = {};
+        endpoint_method = "";
+        workflow = "";
+        nodes = [];
+        edit_workflow = "";
+        edit_nodes = [];
+      };
+    }
+  ];
   values = f: ids: concatStringsSep ",\n  " (map f ids);
 
   # A row with the id of an upstream model overrides it, with its name, or with is_active false it is gone for everyone.
@@ -54,6 +93,14 @@
       ) as m(id)
       on conflict on constraint uq_access_grant_grant do nothing;
     ''}
+    ${optionalString (cfg.imageModels != []) ''
+
+      insert into config (key, value, updated_at)
+      values
+        ('images.connections', ${quote (builtins.toJSON imageConnections)}, extract(epoch from now())::bigint),
+        ('image_generation.default_model', ${quote (builtins.toJSON "${imageConnection}:${builtins.head cfg.imageModels}")}, extract(epoch from now())::bigint)
+      on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at;
+    ''}
     commit;
   '';
 in {
@@ -73,10 +120,10 @@ in {
       description = "The models of llama-swap to offer, with the name they are shown under. Every other one is hidden";
     };
 
-    imageModel = mkOption {
-      type = types.nullOr types.str;
-      default = null;
-      description = "The image model of llama-swap that generates images in chats";
+    imageModels = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      description = "The image models of llama-swap users pick from to generate images in chats, the first is the default";
     };
 
     port = mkOption {
@@ -97,8 +144,8 @@ in {
         message = "${namespace}.services.development.open-webui.models has a model llama-swap doesn't list";
       }
       {
-        assertion = cfg.imageModel == null || lib.elem cfg.imageModel llama-swap.imageModels;
-        message = "${namespace}.services.development.open-webui.imageModel isn't one of llama-swap's image models";
+        assertion = lib.all (id: lib.elem id llama-swap.imageModels) cfg.imageModels;
+        message = "${namespace}.services.development.open-webui.imageModels has a model that isn't one of llama-swap's image models";
       }
     ];
 
@@ -193,16 +240,10 @@ in {
           OAUTH_ALLOWED_ROLES = concatStringsSep "," (attrValues roles);
           OAUTH_ADMIN_ROLES = roles.admin;
         }
-        // lib.optionalAttrs (cfg.imageModel != null) {
+        // lib.optionalAttrs (cfg.imageModels != []) {
           ENABLE_IMAGE_GENERATION = "True";
-          IMAGE_GENERATION_ENGINE = "openai";
-          # Doesn't follow OPENAI_API_BASE_URL, open webui falls back to api.openai.com
-          IMAGES_OPENAI_API_BASE_URL = api;
-          IMAGE_GENERATION_MODEL = cfg.imageModel;
           # The image tool is on in a new chat, a model's own defaultFeatureIds still win
           DEFAULT_MODEL_METADATA = builtins.toJSON {defaultFeatureIds = ["image_generation"];};
-          # stable-diffusion.cpp wants sides divisible by 32
-          IMAGE_SIZE = "1024x1024";
         };
       };
 

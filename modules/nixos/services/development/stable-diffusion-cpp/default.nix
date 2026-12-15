@@ -5,7 +5,7 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types attrValues mapAttrsToList concatMapStringsSep escapeShellArg escapeShellArgs getExe optionals;
+  inherit (lib) mkIf mkEnableOption mkOption types attrValues mapAttrs mapAttrsToList concatMap concatMapStringsSep escapeShellArg escapeShellArgs getExe optionals unique;
 
   cfg = config.${namespace}.services.development.stable-diffusion-cpp;
   llama-cpp = config.${namespace}.services.development.llama-cpp;
@@ -30,6 +30,41 @@
 
   path = f: "${dir}/${baseNameOf f.url}";
 
+  allFiles = unique (concatMap (m: attrValues m.files) (attrValues cfg.models));
+
+  flags = settings:
+    lib.concatLists (mapAttrsToList (name: value:
+      if value == true
+      then ["--${name}"]
+      else optionals (value != false) ["--${name}" (toString value)])
+    settings);
+
+  model = types.submodule {
+    options = {
+      files = mkOption {
+        type = types.attrsOf file;
+        example = {
+          diffusion-model = {
+            url = "https://huggingface.co/silveroxides/Chroma1-HD-GGUF/resolve/<rev>/Chroma1-HD-Q8_0.gguf";
+            sha256 = "<sha256>";
+          };
+        };
+        description = "The model's weights, by the sd-server option that takes them: diffusion-model, llm, t5xxl, vae";
+      };
+
+      settings = mkOption {
+        type = types.attrsOf (types.oneOf [types.bool types.int types.float types.str]);
+        default = {};
+        example = {
+          steps = 8;
+          cfg-scale = 1.0;
+          sampling-method = "euler";
+        };
+        description = "sd-server arguments by their long name without dashes, the generation defaults among them";
+      };
+    };
+  };
+
   package =
     if cfg.backend == "rocm"
     then
@@ -51,69 +86,33 @@
             mv ${escapeShellArg "${path f}.part"} ${escapeShellArg (path f)}
           fi
         '')
-        (attrValues cfg.files)}
+        allFiles}
 
       # The weights of a model that was swapped out
-      find ${dir} -maxdepth 1 -type f ${concatMapStringsSep " " (f: "! -name ${escapeShellArg (baseNameOf f.url)} ! -name ${escapeShellArg "${baseNameOf f.url}.part"}") (attrValues cfg.files)} -delete
+      find ${dir} -maxdepth 1 -type f ${concatMapStringsSep " " (f: "! -name ${escapeShellArg (baseNameOf f.url)} ! -name ${escapeShellArg "${baseNameOf f.url}.part"}") allFiles} -delete
     '';
   };
 
-  args =
+  args = m:
     [
       (lib.getExe' package "sd-server")
       "--listen-ip"
       "127.0.0.1"
-      "--diffusion-model"
-      (path cfg.files.diffusionModel)
-      "--llm"
-      (path cfg.files.textEncoder)
-      "--vae"
-      (path cfg.files.vae)
       # Each part of the model is on the gpu only while it runs
       "--offload-to-cpu"
     ]
+    ++ lib.concatLists (mapAttrsToList (option: f: ["--${option}" (path f)]) m.files)
     # Against dns rebinding the server refuses a host header that's a name other than localhost, unless it's one of these
     ++ optionals (cfg.hosts != []) ["--cors-origins" (concatMapStringsSep "," (host: "http://${host}") cfg.hosts)]
-    ++ lib.concatLists (mapAttrsToList (name: value:
-      if value == true
-      then ["--${name}"]
-      else optionals (value != false) ["--${name}" (toString value)])
-    cfg.settings);
+    ++ flags m.settings;
 in {
   options.${namespace}.services.development.stable-diffusion-cpp = {
-    enable = mkEnableOption "a stable-diffusion.cpp server for a local image model, with an OpenAI compatible api, started on demand";
+    enable = mkEnableOption "stable-diffusion.cpp servers for local image models, with an OpenAI compatible api, started on demand";
 
-    name = mkOption {
-      type = types.str;
-      description = "The id clients ask for the image model by";
-    };
-
-    files = {
-      diffusionModel = mkOption {
-        type = file;
-        description = "The diffusion model, as GGUF or safetensors";
-      };
-
-      textEncoder = mkOption {
-        type = file;
-        description = "The language model the diffusion model is conditioned on";
-      };
-
-      vae = mkOption {
-        type = file;
-        description = "The VAE matching the diffusion model";
-      };
-    };
-
-    settings = mkOption {
-      type = types.attrsOf (types.oneOf [types.bool types.int types.float types.str]);
+    models = mkOption {
+      type = types.attrsOf model;
       default = {};
-      example = {
-        steps = 8;
-        cfg-scale = 1.0;
-        sampling-method = "euler";
-      };
-      description = "sd-server arguments by their long name without dashes, the generation defaults among them";
+      description = "The image models, by the id clients ask for them by";
     };
 
     backend = mkOption {
@@ -149,21 +148,25 @@ in {
         message = "${namespace}.services.development.stable-diffusion-cpp shares the gpu with llama-cpp, through its llama-swap";
       }
       {
+        assertion = cfg.models != {} && lib.all (m: m.files ? diffusion-model) (attrValues cfg.models);
+        message = "${namespace}.services.development.stable-diffusion-cpp.models needs at least one model, each with a diffusion-model";
+      }
+      {
         assertion = cfg.backend != "rocm" || config.${namespace}.hardware.rocm.targets != [];
         message = "${namespace}.services.development.stable-diffusion-cpp's rocm backend needs a gpu ROCm supports, use the vulkan backend";
       }
     ];
 
-    services.llama-swap.settings.models.${cfg.name} = {
-      cmd = "${escapeShellArgs args} --listen-port \${PORT}";
+    services.llama-swap.settings.models = mapAttrs (_: m: {
+      cmd = "${escapeShellArgs (args m)} --listen-port \${PORT}";
       # It loads the model before it listens, so answering means ready
       checkEndpoint = "/";
       ttl = cfg.idleSeconds;
-    };
+    }) cfg.models;
 
     systemd.services = {
       stable-diffusion-cpp-download = {
-        description = "Download the weights of stable-diffusion.cpp's model";
+        description = "Download the weights of stable-diffusion.cpp's models";
         wantedBy = ["multi-user.target"];
         wants = ["network-online.target"];
         after = ["network-online.target"];
@@ -171,7 +174,7 @@ in {
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = getExe download;
-          # 13 GiB on the first run
+          # 27 GiB on the first run
           TimeoutStartSec = "2h";
           User = user;
           DynamicUser = true;

@@ -214,8 +214,11 @@ in {
         open-webui = {
           enable = true;
           # The latest model of each vendor, by the vendor's name
-          models."unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";
-          imageModel = images.name;
+          models = {
+            "unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";
+            "bartowski/TheDrummer_Orion-26B-A4B-v1.1-GGUF:Q5_K_M" = "Orion";
+          };
+          imageModels = ["qwen-image" "chroma"];
         };
         llama-swap = {
           enable = true;
@@ -225,7 +228,7 @@ in {
           upstreamPort = inference.port;
           models = inference.servedModels;
           variants = lib.attrNames inference.thinkingBudgets;
-          imageModels = [images.name];
+          imageModels = lib.attrNames images.models;
           openFirewall = true;
         };
         ci-deps = {
