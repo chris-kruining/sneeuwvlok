@@ -199,6 +199,8 @@ in {
           # Doesn't follow OPENAI_API_BASE_URL, open webui falls back to api.openai.com
           IMAGES_OPENAI_API_BASE_URL = api;
           IMAGE_GENERATION_MODEL = cfg.imageModel;
+          # The image tool is on in a new chat, a model's own defaultFeatureIds still win
+          DEFAULT_MODEL_METADATA = builtins.toJSON {defaultFeatureIds = ["image_generation"];};
           # stable-diffusion.cpp wants sides divisible by 32
           IMAGE_SIZE = "1024x1024";
         };
