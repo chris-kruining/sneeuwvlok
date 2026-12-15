@@ -86,7 +86,5 @@ in {
         // { "inode/directory" = fileManagerDesktopId; }
         // { "x-scheme-handler/mailto" = mailClientDesktopId; };
     };
-
-    # users.defaultUserShell = pkgs.${cfg.shell};
   };
 }
