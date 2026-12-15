@@ -14,6 +14,7 @@
 
   rootUrl = "https://${cfg.domain}";
   callback = "${rootUrl}/oauth/oidc/login/callback";
+  api = "http://127.0.0.1:${toString llama-swap.port}/v1";
 
   roles = {
     user = "open_webui";
@@ -168,7 +169,7 @@ in {
           DATABASE_URL = "postgresql+psycopg://${db}@/${db}?host=/run/postgresql";
 
           ENABLE_OLLAMA_API = "False";
-          OPENAI_API_BASE_URL = "http://127.0.0.1:${toString llama-swap.port}/v1";
+          OPENAI_API_BASE_URL = api;
 
           # Each of these is a request to the model, and every request can wake manwe
           ENABLE_TITLE_GENERATION = "False";
@@ -193,9 +194,10 @@ in {
           OAUTH_ADMIN_ROLES = roles.admin;
         }
         // lib.optionalAttrs (cfg.imageModel != null) {
-          # Through llama-swap like the chat models, at OPENAI_API_BASE_URL
           ENABLE_IMAGE_GENERATION = "True";
           IMAGE_GENERATION_ENGINE = "openai";
+          # Doesn't follow OPENAI_API_BASE_URL, open webui falls back to api.openai.com
+          IMAGES_OPENAI_API_BASE_URL = api;
           IMAGE_GENERATION_MODEL = cfg.imageModel;
           # stable-diffusion.cpp wants sides divisible by 32
           IMAGE_SIZE = "1024x1024";
