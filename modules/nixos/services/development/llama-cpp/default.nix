@@ -5,7 +5,7 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types singleton listToAttrs nameValuePair concatMapStrings escapeShellArgs getExe' optionals;
+  inherit (lib) mkIf mkEnableOption mkOption types singleton listToAttrs nameValuePair mapAttrs' concatMapStrings escapeShellArgs getExe' optionals;
 
   cfg = config.${namespace}.services.development.llama-cpp;
 
@@ -165,6 +165,20 @@ in {
         machine that wakes this one, a client talking to it directly would skip waking it
       '';
     };
+
+    thinkingBudgets = mkOption {
+      type = types.attrsOf types.ints.unsigned;
+      default = {};
+      example = {
+        assist = 2000;
+        voice = 0;
+      };
+      description = ''
+        Variants of every model whose thinking is capped at this many tokens, asked for as `<model>:<name>`. After the
+        cap the model is told to answer, so a request it can't work out still gets one before the client's max_tokens.
+        At 0 the variant doesn't think at all
+      '';
+    };
   };
 
   config = mkIf cfg.enable {
@@ -196,6 +210,18 @@ in {
           nameValuePair (servedName m.model) {
             cmd = command m;
             ttl = cfg.idleSeconds;
+
+            # The same running model, llama.cpp takes the cap per request
+            filters.setParamsByID = mapAttrs' (name: budget:
+              nameValuePair "\${MODEL_ID}:${name}" (
+                if budget == 0
+                then {chat_template_kwargs.enable_thinking = false;}
+                else {
+                  thinking_budget_tokens = budget;
+                  reasoning_budget_message = "Time is up, answer now in one or two sentences.";
+                }
+              ))
+            cfg.thinkingBudgets;
           })
         cfg.models);
       };

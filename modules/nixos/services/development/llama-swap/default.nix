@@ -56,6 +56,16 @@ in {
       description = "Model IDs advertised to clients, as the remote machine serves them, with their tokens of context";
     };
 
+    variants = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["assist" "voice"];
+      description = ''
+        Variants the remote machine serves of every model, asked for as `<model>:<name>`. Listed and passed on as they
+        are, the remote machine knows what each one means
+      '';
+    };
+
     imageModels = mkOption {
       type = types.listOf types.str;
       default = [];
@@ -81,20 +91,6 @@ in {
       type = types.bool;
       default = false;
       description = "Listen on the network instead of only on this machine, for clients at home and over the vpn";
-    };
-
-    thinkingBudgets = mkOption {
-      type = types.attrsOf types.ints.unsigned;
-      default = {};
-      example = {
-        assist = 2000;
-        voice = 0;
-      };
-      description = ''
-        Variants of every model whose thinking is capped at this many tokens, asked for as `<model>:<name>`. After the
-        cap the model is told to answer, so a request it can't work out still gets one before the client's max_tokens.
-        At 0 the variant doesn't think at all
-      '';
     };
   };
 
@@ -123,24 +119,13 @@ in {
             cmd = lib.getExe wake;
             proxy = upstream;
             checkEndpoint = "/health";
-            useModelName = model;
+            # The request keeps the id it was asked for, a variant's name included
+            aliases = map (variant: "${model}:${variant}") cfg.variants;
             # Listed as the model's n_ctx, which clients like crush read their context window from
             capabilities.context = context;
             # Re-arm the wake check between bursts. This only stops the local sleep process;
             # loading and unloading models remain with the remote llama-swap.
             ttl = 1;
-
-            # The same running model, llama.cpp takes the cap per request
-            filters.setParamsByID = lib.mapAttrs' (name: budget:
-              lib.nameValuePair "\${MODEL_ID}:${name}" (
-                if budget == 0
-                then {chat_template_kwargs.enable_thinking = false;}
-                else {
-                  thinking_budget_tokens = budget;
-                  reasoning_budget_message = "Time is up, answer now in one or two sentences.";
-                }
-              ))
-            cfg.thinkingBudgets;
           })
           cfg.models
           // genAttrs cfg.imageModels (_: {

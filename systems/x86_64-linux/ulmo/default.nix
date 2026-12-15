@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   config,
   inputs,
   ...
@@ -223,15 +224,9 @@ in {
           broadcastAddress = "192.168.1.255";
           upstreamPort = inference.port;
           models = inference.servedModels;
+          variants = lib.attrNames inference.thinkingBudgets;
           imageModels = [images.name];
           openFirewall = true;
-          thinkingBudgets = {
-            # Hatrix's event extraction, home assistant's replies are 3000 tokens at most, this leaves a third of them
-            # for the answer
-            assist = 2000;
-            # Home assistant's voice agent, a spoken reply can't wait for the model to think first
-            voice = 0;
-          };
         };
         ci-deps = {
           enable = true;

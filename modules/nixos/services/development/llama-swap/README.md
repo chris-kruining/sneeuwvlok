@@ -104,7 +104,8 @@ connection and Assist pipeline are not configured yet. After deploying ulmo:
    context. It needs llama.cpp 1.1.1, which the llama-cpp module overrides to
    until nixpkgs has it.
    The `:voice` variant is the same model without thinking (a budget of 0 in
-   `thinkingBudgets`). With thinking the first word of a reply took about 16
+   the llama-cpp module's `thinkingBudgets`, on manwe; ulmo passes the variant
+   names on as they are). With thinking the first word of a reply took about 16
    seconds, without it about 6 for a new conversation and under one for the
    next request in it.
    The `:assist` variant thinks for at most 2000 tokens, after which it is told

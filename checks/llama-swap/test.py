@@ -114,7 +114,7 @@ with open("proxy.log", "w") as log:
 
         wait_for(listening)
         listed = {model["id"]: model for model in get("/v1/models")["data"]}
-        assert set(listed) == {"test/model"}, "Image models stay out of the list"
+        assert set(listed) == {"test/model", "test/model:voice"}, "Image models stay out of the list, variants are in it"
         assert listed["test/model"]["meta"]["n_ctx"] == 4096, "Clients read the context window from n_ctx"
         assert not wakes(), "Listing models must not wake the host"
         print("PASS model discovery without wake", flush=True)
@@ -139,13 +139,15 @@ with open("proxy.log", "w") as log:
         print("PASS concurrent cold requests wait for health and share one wake", flush=True)
 
         received.clear()
+        assert complete("test/model:voice")["choices"][0]["message"]["content"] == "Hello"
         with post("/v1/images/generations", {"model": "test/image", "prompt": "a cube"}):
             pass
         assert [(r["path"], r["model"]) for r in received] == [
+            ("/v1/chat/completions", "test/model:voice"),
             ("/v1/images/generations", "test/image"),
-        ], "Image models reach the remote llama-swap by the id they were asked for"
+        ], "Variants and image models reach the remote llama-swap by the id they were asked for"
         wait_for(lambda: not get("/running")["running"])
-        print("PASS image models are forwarded as they are", flush=True)
+        print("PASS variants and image models are forwarded as they are", flush=True)
 
         with infer(stream=True) as response:
             assert response.readline().startswith(b"data:")

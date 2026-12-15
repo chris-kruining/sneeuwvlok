@@ -27,7 +27,7 @@
   db = "open-webui";
 
   # Every id llama-swap lists, the thinking variants included
-  served = concatMap (model: [model] ++ map (variant: "${model}:${variant}") (attrNames llama-swap.thinkingBudgets)) (attrNames llama-swap.models);
+  served = concatMap (model: [model] ++ map (variant: "${model}:${variant}") llama-swap.variants) (attrNames llama-swap.models);
   shown = id: cfg.models ? ${id};
 
   quote = value: "'${replaceStrings ["'"] ["''"] value}'";

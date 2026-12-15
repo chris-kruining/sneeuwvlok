@@ -59,6 +59,13 @@ in {
       ];
       # Only ulmo, which wakes manwe for every request (a fixed address on the udm)
       clients = ["192.168.1.3"];
+      thinkingBudgets = {
+        # Hatrix's event extraction, home assistant's replies are 3000 tokens at most, this leaves a third of them
+        # for the answer
+        assist = 2000;
+        # Home assistant's voice agent, a spoken reply can't wait for the model to think first
+        voice = 0;
+      };
     };
 
     services.development.stable-diffusion-cpp = {
