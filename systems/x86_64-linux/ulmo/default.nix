@@ -223,7 +223,7 @@ in {
           broadcastAddress = "192.168.1.255";
           upstreamPort = inference.port;
           models = inference.servedModels;
-          imageModels.${images.name} = images.port;
+          imageModels = [images.name];
           openFirewall = true;
           thinkingBudgets = {
             # Hatrix's event extraction, home assistant's replies are 3000 tokens at most, this leaves a third of them

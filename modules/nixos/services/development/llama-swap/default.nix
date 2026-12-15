@@ -5,7 +5,7 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types mapAttrs escapeShellArg;
+  inherit (lib) mkIf mkEnableOption mkOption types mapAttrs escapeShellArg genAttrs;
 
   cfg = config.${namespace}.services.development.llama-swap;
   upstream = "http://${cfg.host}:${toString cfg.upstreamPort}";
@@ -30,13 +30,13 @@ in {
 
     host = mkOption {
       type = types.str;
-      description = "The machine running llama.cpp, reachable from this machine";
+      description = "The machine running the models, reachable from this machine";
     };
 
     upstreamPort = mkOption {
       type = types.port;
       default = 8080;
-      description = "The port of the remote llama.cpp model router";
+      description = "The port of the remote machine's llama-swap, which runs the models";
     };
 
     macAddress = mkOption {
@@ -53,15 +53,15 @@ in {
     models = mkOption {
       type = types.attrsOf types.ints.positive;
       default = {};
-      description = "Model IDs advertised to clients, matching the presets on the remote llama.cpp router, with their tokens of context";
+      description = "Model IDs advertised to clients, as the remote machine serves them, with their tokens of context";
     };
 
     imageModels = mkOption {
-      type = types.attrsOf types.port;
-      default = {};
+      type = types.listOf types.str;
+      default = [];
       description = ''
-        Image models on the same remote machine, served by stable-diffusion.cpp, by the id clients ask for with the port
-        that starts its server. Left out of `/v1/models`, which chat clients take for language models
+        Image models on the same remote machine, by the id clients ask for. Left out of `/v1/models`, which chat clients
+        take for language models
       '';
     };
 
@@ -127,7 +127,7 @@ in {
             # Listed as the model's n_ctx, which clients like crush read their context window from
             capabilities.context = context;
             # Re-arm the wake check between bursts. This only stops the local sleep process;
-            # model loading and VRAM idle unloading remain with the remote llama.cpp router.
+            # loading and unloading models remain with the remote llama-swap.
             ttl = 1;
 
             # The same running model, llama.cpp takes the cap per request
@@ -143,15 +143,13 @@ in {
             cfg.thinkingBudgets;
           })
           cfg.models
-          // mapAttrs (model: port: {
+          // genAttrs cfg.imageModels (_: {
             cmd = lib.getExe wake;
-            proxy = "http://${cfg.host}:${toString port}";
-            # The first request on the port starts the server, which answers once the model is loaded
-            checkEndpoint = "/";
+            proxy = upstream;
+            checkEndpoint = "/health";
             ttl = 1;
             unlisted = true;
-          })
-          cfg.imageModels;
+          });
       };
     };
   };

@@ -31,7 +31,7 @@ class Backend(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        received.append(request)
+        received.append(dict(request, path=self.path))
         self.send_response(200)
         if request.get("stream"):
             self.send_header("Content-Type", "text/event-stream")
@@ -66,21 +66,25 @@ def get(path):
         return json.load(response)
 
 
-def infer(stream=False):
+def post(path, body):
     request = urllib.request.Request(
-        base + "/v1/chat/completions",
-        data=json.dumps({
-            "model": "test/model",
-            "messages": [{"role": "user", "content": "Hello"}],
-            "stream": stream,
-        }).encode(),
+        base + path,
+        data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"},
     )
     return opener.open(request, timeout=25)
 
 
-def complete():
-    with infer() as response:
+def infer(stream=False, model="test/model"):
+    return post("/v1/chat/completions", {
+        "model": model,
+        "messages": [{"role": "user", "content": "Hello"}],
+        "stream": stream,
+    })
+
+
+def complete(model="test/model"):
+    with infer(model=model) as response:
         return json.load(response)
 
 
@@ -109,9 +113,9 @@ with open("proxy.log", "w") as log:
                 return False
 
         wait_for(listening)
-        listed = get("/v1/models")["data"][0]
-        assert listed["id"] == "test/model"
-        assert listed["meta"]["n_ctx"] == 4096, "Clients read the context window from n_ctx"
+        listed = {model["id"]: model for model in get("/v1/models")["data"]}
+        assert set(listed) == {"test/model"}, "Image models stay out of the list"
+        assert listed["test/model"]["meta"]["n_ctx"] == 4096, "Clients read the context window from n_ctx"
         assert not wakes(), "Listing models must not wake the host"
         print("PASS model discovery without wake", flush=True)
 
@@ -133,6 +137,15 @@ with open("proxy.log", "w") as log:
         assert wakes() == ["-i 127.0.0.1 02:00:00:00:00:01"]
         assert all(request["model"] == "test/model" for request in received)
         print("PASS concurrent cold requests wait for health and share one wake", flush=True)
+
+        received.clear()
+        with post("/v1/images/generations", {"model": "test/image", "prompt": "a cube"}):
+            pass
+        assert [(r["path"], r["model"]) for r in received] == [
+            ("/v1/images/generations", "test/image"),
+        ], "Image models reach the remote llama-swap by the id they were asked for"
+        wait_for(lambda: not get("/running")["running"])
+        print("PASS image models are forwarded as they are", flush=True)
 
         with infer(stream=True) as response:
             assert response.readline().startswith(b"data:")

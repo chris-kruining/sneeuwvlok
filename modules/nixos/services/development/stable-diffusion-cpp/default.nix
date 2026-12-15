@@ -5,19 +5,14 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types attrValues mapAttrsToList concatMapStringsSep escapeShellArg escapeShellArgs getExe optional optionals;
+  inherit (lib) mkIf mkEnableOption mkOption types attrValues mapAttrsToList concatMapStringsSep escapeShellArg escapeShellArgs getExe optionals;
 
   cfg = config.${namespace}.services.development.stable-diffusion-cpp;
   llama-cpp = config.${namespace}.services.development.llama-cpp;
 
-  user = "stable-diffusion-cpp";
-  dir = "/var/lib/${user}";
-  internal = "http://127.0.0.1:${toString cfg.internalPort}";
-
-  # Against dns rebinding the server refuses a host header that's a name other than localhost, unless it's one of these
-  hosts =
-    optionals cfg.openFirewall (map (name: "${name}:${toString cfg.port}") [config.networking.hostName "${config.networking.hostName}.arda"])
-    ++ cfg.hosts;
+  # The dynamic user llama-swap runs the server as, which owns the weights too
+  user = "llama-swap";
+  dir = "/var/lib/stable-diffusion-cpp";
 
   file = types.submodule {
     options = {
@@ -63,36 +58,22 @@
     '';
   };
 
-  # The model leaves llama.cpp's vram before this one is loaded, the two don't fit together
-  unloadLlamaCpp = pkgs.writeShellApplication {
-    name = "stable-diffusion-cpp-unload-llama-cpp";
-    runtimeInputs = with pkgs; [curl jq];
-    text = ''
-      curl --fail --silent --show-error http://127.0.0.1:${toString llama-cpp.port}/models \
-        | jq --raw-output '.data[] | select(.status.value == "loaded") | .id' \
-        | while read -r model; do
-            jq --null-input --arg model "$model" '{model: $model}' \
-              | curl --fail --silent --show-error --output /dev/null --json @- http://127.0.0.1:${toString llama-cpp.port}/models/unload
-          done
-    '';
-  };
-
   args =
     [
+      (lib.getExe' package "sd-server")
       "--listen-ip"
       "127.0.0.1"
-      "--listen-port"
-      (toString cfg.internalPort)
       "--diffusion-model"
       (path cfg.files.diffusionModel)
       "--llm"
       (path cfg.files.textEncoder)
       "--vae"
       (path cfg.files.vae)
-      # Each part of the model is on the gpu only while it runs, the vram is free between images
+      # Each part of the model is on the gpu only while it runs
       "--offload-to-cpu"
     ]
-    ++ optionals (hosts != []) ["--cors-origins" (concatMapStringsSep "," (host: "http://${host}") hosts)]
+    # Against dns rebinding the server refuses a host header that's a name other than localhost, unless it's one of these
+    ++ optionals (cfg.hosts != []) ["--cors-origins" (concatMapStringsSep "," (host: "http://${host}") cfg.hosts)]
     ++ lib.concatLists (mapAttrsToList (name: value:
       if value == true
       then ["--${name}"]
@@ -141,28 +122,13 @@ in {
       description = "How stable-diffusion.cpp uses the (AMD) gpu";
     };
 
-    port = mkOption {
-      type = types.port;
-      default = 8081;
-      description = "The port of the api, the first request on it starts the server";
-    };
-
-    internalPort = mkOption {
-      type = types.port;
-      default = 8082;
-      description = "The loopback port of the server itself";
-    };
-
     idleSeconds = mkOption {
       type = types.ints.positive;
-      default = 600;
-      description = "Seconds without requests after which the server stops and gives the model's memory back";
-    };
-
-    openFirewall = mkOption {
-      type = types.bool;
-      default = false;
-      description = "Listen on the network instead of only on this machine, for the other machines at home and over the vpn";
+      default = 1;
+      description = ''
+        Seconds without requests after which the server stops and gives the model's memory back. A chat model is asked
+        for right after an image, keeping it longer only holds on to memory
+      '';
     };
 
     hosts = mkOption {
@@ -170,8 +136,8 @@ in {
       default = [];
       example = ["ulmo:5010"];
       description = ''
-        Other names, with their port, the server is asked for by. Ip addresses, localhost and this machine's own names
-        always work. A proxy that passes on its clients' host header, like llama-swap, needs the names it's reached by
+        Names, with their port, the server is asked for by. Ip addresses and localhost always work. llama-swap passes on
+        its clients' host header, so this needs the names it's reached by, also those of a llama-swap in front of it
       '';
     };
   };
@@ -179,76 +145,44 @@ in {
   config = mkIf cfg.enable {
     assertions = [
       {
+        assertion = llama-cpp.enable;
+        message = "${namespace}.services.development.stable-diffusion-cpp shares the gpu with llama-cpp, through its llama-swap";
+      }
+      {
         assertion = cfg.backend != "rocm" || config.${namespace}.hardware.rocm.targets != [];
         message = "${namespace}.services.development.stable-diffusion-cpp's rocm backend needs a gpu ROCm supports, use the vulkan backend";
       }
     ];
 
-    networking.firewall.allowedTCPPorts = optional cfg.openFirewall cfg.port;
+    services.llama-swap.settings.models.${cfg.name} = {
+      cmd = "${escapeShellArgs args} --listen-port \${PORT}";
+      # It loads the model before it listens, so answering means ready
+      checkEndpoint = "/";
+      ttl = cfg.idleSeconds;
+    };
 
-    systemd = {
-      services = {
-        stable-diffusion-cpp-download = {
-          description = "Download the weights of stable-diffusion.cpp's model";
-          wantedBy = ["multi-user.target"];
-          wants = ["network-online.target"];
-          after = ["network-online.target"];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = getExe download;
-            # 13 GiB on the first run
-            TimeoutStartSec = "2h";
-            User = user;
-            DynamicUser = true;
-            StateDirectory = user;
-          };
-        };
-
-        stable-diffusion-cpp = {
-          description = "stable-diffusion.cpp server";
-          requires = ["stable-diffusion-cpp-download.service"];
-          after = ["stable-diffusion-cpp-download.service"] ++ optional llama-cpp.enable "llama-cpp.service";
-          # Started by the proxy's socket and stopped with it
-          unitConfig.StopWhenUnneeded = true;
-          serviceConfig = {
-            ExecStartPre = optional llama-cpp.enable "-${getExe unloadLlamaCpp}";
-            ExecStart = "${package}/bin/sd-server ${escapeShellArgs args}";
-            # It loads the model before it listens, so listening means ready
-            ExecStartPost = "${pkgs.writeShellScript "stable-diffusion-cpp-ready" ''
-              until ${getExe pkgs.curl} --silent --output /dev/null ${internal}/; do
-                sleep 1
-              done
-            ''}";
-            TimeoutStartSec = "5min";
-            User = user;
-            DynamicUser = true;
-            StateDirectory = user;
-            # For the gpu's render nodes
-            SupplementaryGroups = ["render"];
-          };
-        };
-
-        stable-diffusion-cpp-proxy = {
-          description = "Start stable-diffusion.cpp on the first request and stop it after idling";
-          requires = ["stable-diffusion-cpp.service" "stable-diffusion-cpp-proxy.socket"];
-          after = ["stable-diffusion-cpp.service" "stable-diffusion-cpp-proxy.socket"];
-          serviceConfig = {
-            ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${toString cfg.idleSeconds}s 127.0.0.1:${toString cfg.internalPort}";
-            DynamicUser = true;
-          };
+    systemd.services = {
+      stable-diffusion-cpp-download = {
+        description = "Download the weights of stable-diffusion.cpp's model";
+        wantedBy = ["multi-user.target"];
+        wants = ["network-online.target"];
+        after = ["network-online.target"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = getExe download;
+          # 13 GiB on the first run
+          TimeoutStartSec = "2h";
+          User = user;
+          DynamicUser = true;
+          StateDirectory = baseNameOf dir;
         };
       };
 
-      sockets.stable-diffusion-cpp-proxy = {
-        wantedBy = ["sockets.target"];
-        listenStreams = [
-          (
-            if cfg.openFirewall
-            then toString cfg.port
-            else "127.0.0.1:${toString cfg.port}"
-          )
-        ];
+      llama-swap = {
+        requires = ["stable-diffusion-cpp-download.service"];
+        after = ["stable-diffusion-cpp-download.service"];
+        serviceConfig.StateDirectory = baseNameOf dir;
       };
     };
   };

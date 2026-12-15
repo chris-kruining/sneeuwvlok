@@ -1,10 +1,12 @@
 # Wake-on-demand inference
 
 Ulmo serves the OpenAI-compatible API at `http://ulmo:5010/v1`, the only way in.
-Manwe runs the chat models in llama.cpp with its own llama-swap, which keeps one
-model on the gpu at a time. Manwe's firewall lets only ulmo reach its llama-swap
-(`clients` of the llama-cpp module), so no request skips waking it. The model IDs
-on ulmo come from manwe's (`servedModels`). `/v1/models` lists each model's
+Manwe runs the models with its own llama-swap, which keeps one model on the gpu
+at a time: a chat model in llama.cpp or the image model in stable-diffusion.cpp.
+Asking for one stops the other first, they don't fit in the vram together.
+Manwe's firewall lets only ulmo reach its llama-swap (`clients` of the llama-cpp
+module), so no request skips waking it. The model IDs on ulmo come from manwe's
+(`servedModels`). `/v1/models` lists each model's
 context size as `meta.n_ctx`, the way llama.cpp does, so clients like crush know
 it without waking manwe.
 
@@ -57,16 +59,14 @@ stable-diffusion.cpp's `sd-server`, on ulmo as `qwen-image` at
 `/v1/images/generations`. The model is left out of `/v1/models`, which chat
 clients read as their list of language models; Open WebUI asks for it by id.
 
-The server isn't running until it's asked for. On manwe a socket on port 8081
-starts it on the first request. Starting it first unloads llama.cpp's model,
-because the two don't fit in the vram together, then loads the image model and
-only then answers. After `idleSeconds` without a request it stops again, and
-the model's memory is free. A chat request while it's running still loads its
-model in llama.cpp. Each part of the image model is on the gpu only while it
-runs, but the two together can still run out of memory.
+Manwe's llama-swap starts `sd-server` when the image model is asked for, after
+stopping the chat model, and stops it again one second (`idleSeconds`) after the
+last image. Open WebUI asks the chat model to answer right after every image, so
+keeping it running longer would only hold on to memory: even without the model
+loaded `sd-server` keeps about 2 GiB of vram, which Qwen4 needs.
 
 `sd-server` refuses a request whose `Host` is a name it doesn't know, against
-DNS rebinding, and llama-swap passes on the `Host` its own clients used. Manwe
+DNS rebinding, and both llama-swaps pass on the `Host` the client used. Manwe
 lists ulmo's names (`ulmo`, `ulmo.arda`) in the module's `hosts`; ulmo by any
 other name only works by its IP address.
 

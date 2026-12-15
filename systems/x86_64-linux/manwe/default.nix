@@ -85,7 +85,6 @@ in {
         cfg-scale = 1.0;
         sampling-method = "euler";
       };
-      openFirewall = true;
       # Ulmo's llama-swap passes on the host header its clients used
       hosts = map (name: "${name}:${toString proxy.port}") ["ulmo" "ulmo.arda"];
     };

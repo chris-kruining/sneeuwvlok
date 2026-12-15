@@ -97,7 +97,7 @@ in {
         message = "${namespace}.services.development.open-webui.models has a model llama-swap doesn't list";
       }
       {
-        assertion = cfg.imageModel == null || llama-swap.imageModels ? ${cfg.imageModel};
+        assertion = cfg.imageModel == null || lib.elem cfg.imageModel llama-swap.imageModels;
         message = "${namespace}.services.development.open-webui.imageModel isn't one of llama-swap's image models";
       }
     ];
