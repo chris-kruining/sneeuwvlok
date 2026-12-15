@@ -67,11 +67,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797241585,
-        "narHash": "sha256-NHDFbciUEvjK+nqaHFejcT6HIFmv+wyk6k61FH6VDjk=",
+        "lastModified": 1797356330,
+        "narHash": "sha256-orQFig+cUsZueT3Nj2vINXOGf0De7S+YHk/u8+so+WE=",
         "ref": "refs/heads/main",
-        "rev": "05cf4af1ee5de628130fd5add9fd2a58d98f9152",
-        "revCount": 1078,
+        "rev": "10567b1dbc6df9dd0186831a6ecf3f4430a27ff6",
+        "revCount": 1139,
         "type": "git",
         "url": "https://git.amarth.cloud/chris/brickforge"
       },
