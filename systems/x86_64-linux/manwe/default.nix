@@ -96,6 +96,8 @@ in {
       hosts = map (name: "${name}:${toString proxy.port}") ["ulmo" "ulmo.arda"];
     };
 
+    services.development.comfyui.enable = true;
+
     # Wakes up after ulmo's nightly build, updates and goes back to sleep
     system.update = {
       enable = true;
