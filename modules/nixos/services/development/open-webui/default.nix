@@ -95,6 +95,17 @@
       };
     }
   ];
+
+  package = pkgs.open-webui.overrideAttrs (old: {
+    postPatch =
+      (old.postPatch or "")
+      + ''
+        substituteInPlace backend/open_webui/config.py \
+          --replace-fail "'image_generation.default_model': '''," \
+            "'image_generation.default_model': os.getenv('IMAGE_GENERATION_DEFAULT_MODEL', '''), 'images.connections': JSONCodec.loads(os.getenv('IMAGE_CONNECTIONS', 'null')),"
+      '';
+  });
+
   values = f: ids: concatStringsSep ",\n  " (map f ids);
 
   # A row with the id of an upstream model overrides it, with its name, or with is_active false it is gone for everyone.
@@ -125,14 +136,6 @@
         ${values (id: "(${quote id})") (attrNames cfg.models)}
       ) as m(id)
       on conflict on constraint uq_access_grant_grant do nothing;
-    ''}
-    ${optionalString (cfg.imageModels != []) ''
-
-      insert into config (key, value, updated_at)
-      values
-        ('images.connections', ${quote (builtins.toJSON imageConnections)}, extract(epoch from now())::bigint),
-        ('image_generation.default_model', ${quote (builtins.toJSON "${imageConnection}:${builtins.head cfg.imageModels}")}, extract(epoch from now())::bigint)
-      on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at;
     ''}
     commit;
   '';
@@ -236,6 +239,7 @@ in {
     services = {
       open-webui = {
         enable = true;
+        inherit package;
         host = "127.0.0.1";
         inherit (cfg) port;
         # The client id and secret, written by tofu-zitadel
@@ -279,6 +283,8 @@ in {
         }
         // lib.optionalAttrs (cfg.imageModels != []) {
           ENABLE_IMAGE_GENERATION = "True";
+          IMAGE_CONNECTIONS = builtins.toJSON imageConnections;
+          IMAGE_GENERATION_DEFAULT_MODEL = "${imageConnection}:${builtins.head cfg.imageModels}";
           # The image tool is on in a new chat, a model's own defaultFeatureIds still win
           DEFAULT_MODEL_METADATA = builtins.toJSON {defaultFeatureIds = ["image_generation"];};
         };
