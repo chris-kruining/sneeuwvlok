@@ -1,5 +1,74 @@
-{ pkgs, inputs, ...}: let
+{ lib, pkgs, inputs, ...}: let
   proxy = inputs.self.nixosConfigurations.ulmo.config.sneeuwvlok.services.development.llama-swap;
+
+  hf = repo: rev: file: "https://huggingface.co/${repo}/resolve/${rev}/${file}";
+
+  fluxVae = {
+    directory = "vae";
+    url = hf "Comfy-Org/Z-Image-Turbo" "6fc90a3b1b653e935a0d175e260736de25b84df5" "split_files/vae/ae.safetensors";
+    sha256 = "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38";
+  };
+
+  zImageTurbo = [
+    {
+      directory = "diffusion_models";
+      url = hf "Comfy-Org/Z-Image-Turbo" "6fc90a3b1b653e935a0d175e260736de25b84df5" "split_files/diffusion_models/z_image_turbo_bf16.safetensors";
+      sha256 = "2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6";
+    }
+    {
+      directory = "text_encoders";
+      url = hf "Comfy-Org/Z-Image-Turbo" "6fc90a3b1b653e935a0d175e260736de25b84df5" "split_files/text_encoders/qwen_3_4b.safetensors";
+      sha256 = "6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a";
+    }
+    fluxVae
+  ];
+
+  qwenImageCannyControlnet = [
+    {
+      directory = "diffusion_models";
+      url = hf "Comfy-Org/Qwen-Image" "1f12b17be14c89b026c51a91d67c32f84bb047bc" "split_files/diffusion_models/qwen_image_fp8_e4m3fn.safetensors";
+      sha256 = "98763a127701eb6fb59096f7742cb3aa7d64ed510b9f4e882d8351f8176e3ce3";
+    }
+    {
+      directory = "text_encoders";
+      url = hf "Comfy-Org/Qwen-Image" "1f12b17be14c89b026c51a91d67c32f84bb047bc" "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors";
+      sha256 = "cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4";
+    }
+    {
+      directory = "vae";
+      url = hf "Comfy-Org/Qwen-Image" "1f12b17be14c89b026c51a91d67c32f84bb047bc" "split_files/vae/qwen_image_vae.safetensors";
+      sha256 = "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f";
+    }
+    {
+      directory = "loras";
+      url = hf "lightx2v/Qwen-Image-Lightning" "d468c534b360e0754c6bf9e38ed49e1e09cd2e2a" "Qwen-Image-Lightning-4steps-V1.0.safetensors";
+      sha256 = "9526e90d71c4290392feeccf3c2172cb77ab3a489f1faeb956637f97acb4c8b1";
+    }
+    {
+      directory = "model_patches";
+      url = hf "Comfy-Org/Qwen-Image-DiffSynth-ControlNets" "5ad28a1b22cd0d947b59226c4b569d293eb695ef" "split_files/model_patches/qwen_image_canny_diffsynth_controlnet.safetensors";
+      sha256 = "16f54f5c3c84cb213eba98d304e7486816a39b2891715c662024f40192093429";
+    }
+  ];
+
+  fluxDev = [
+    {
+      directory = "diffusion_models";
+      url = hf "Comfy-Org/Flux-1-Dev" "10cf201a3d49f7ff4de84d6a97d6a32cdfa8cb86" "flux1-dev.safetensors";
+      sha256 = "4610115bb0c89560703c892c59ac2742fa821e60ef5871b33493ba544683abd7";
+    }
+    {
+      directory = "text_encoders";
+      url = hf "comfyanonymous/flux_text_encoders" "6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5" "clip_l.safetensors";
+      sha256 = "660c6f5b1abae9dc498ac2d21e1347d2abdb0cf6c0c0c8576cd796491d9a6cdd";
+    }
+    {
+      directory = "text_encoders";
+      url = hf "comfyanonymous/flux_text_encoders" "6af2a98e3f615bdfa612fbd85da93d1ed5f69ef5" "t5xxl_fp16.safetensors";
+      sha256 = "6e480b09fae049a72d2a8c5fbccb8d3e92febeb233bbe9dfe7256958a9167635";
+    }
+    fluxVae
+  ];
 in {
   imports = [
     ./disks.nix
@@ -96,7 +165,10 @@ in {
       hosts = map (name: "${name}:${toString proxy.port}") ["ulmo" "ulmo.arda"];
     };
 
-    services.development.comfyui.enable = true;
+    services.development.comfyui = {
+      enable = true;
+      models = lib.unique (zImageTurbo ++ qwenImageCannyControlnet ++ fluxDev);
+    };
 
     # Wakes up after ulmo's nightly build, updates and goes back to sleep
     system.update = {
