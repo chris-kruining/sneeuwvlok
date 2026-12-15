@@ -1,20 +1,22 @@
 # Wake-on-demand inference
 
-Ulmo serves the OpenAI-compatible API at `http://ulmo:5010/v1`. Manwe still runs
-llama.cpp and keeps the models on its own disk. The model IDs on ulmo come from
-the ids manwe's llama.cpp serves its presets under (`servedModels`), so clients use the same IDs on either endpoint.
-`/v1/models` lists each model's context size as `meta.n_ctx`, the way llama.cpp does, so clients like crush know
+Ulmo serves the OpenAI-compatible API at `http://ulmo:5010/v1`, the only way in.
+Manwe runs the chat models in llama.cpp with its own llama-swap, which keeps one
+model on the gpu at a time. Manwe's firewall lets only ulmo reach its llama-swap
+(`clients` of the llama-cpp module), so no request skips waking it. The model IDs
+on ulmo come from manwe's (`servedModels`). `/v1/models` lists each model's
+context size as `meta.n_ctx`, the way llama.cpp does, so clients like crush know
 it without waking manwe.
 
 On the first inference request, llama-swap starts a local wake helper. If manwe's
 `/health` does not answer successfully, the helper sends a Wake-on-LAN packet.
 llama-swap holds the request until `/health` answers, for up to `wakeTimeout`
 seconds (180 by default), then proxies it, including streaming responses.
-Manwe's llama.cpp router loads the requested model on demand.
+Manwe's llama-swap loads the requested model on demand.
 
 The helper stays alive until llama-swap stops it after one second without active
 requests. This only re-arms the wake check for the next burst of requests: it
-does not stop llama.cpp, unload models or suspend manwe. Requests in an active
+does not unload models on manwe or suspend manwe. Requests in an active
 stream prevent that local idle timeout. Manwe's existing VRAM idle timeout is
 unchanged. Suspending manwe while a request is in flight can still fail that
 request; the proxy does not replay inference requests.
@@ -23,7 +25,7 @@ request; the proxy does not replay inference requests.
 `/health` only checks llama-swap, not whether manwe is awake. Client timeouts
 must allow for both waking manwe and loading the model.
 
-The endpoint has no authentication or public Caddy route. With `openFirewall`
+Ulmo's endpoint has no authentication or public Caddy route. With `openFirewall`
 enabled it is available to any client that can reach the listening port; keep
 it on the trusted LAN/VPN. The wake packet must reach manwe's wired NIC on the
 same broadcast domain.

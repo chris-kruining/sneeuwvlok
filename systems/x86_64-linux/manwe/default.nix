@@ -57,7 +57,8 @@ in {
           };
         }
       ];
-      openFirewall = true;
+      # Only ulmo, which wakes manwe for every request (a fixed address on the udm)
+      clients = ["192.168.1.3"];
     };
 
     services.development.stable-diffusion-cpp = {

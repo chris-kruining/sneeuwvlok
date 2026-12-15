@@ -5,31 +5,49 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types singleton listToAttrs nameValuePair;
+  inherit (lib) mkIf mkEnableOption mkOption types singleton listToAttrs nameValuePair concatMapStrings escapeShellArgs getExe' optionals;
 
   cfg = config.${namespace}.services.development.llama-cpp;
 
-  # One section per model, named after the model, which is also the name clients ask the router for.
-  # llama.cpp downloads a model into its cache the first time it is asked for
-  presets = pkgs.writeText "llama-cpp-models.ini" (lib.generators.toINIWithGlobalSection {} {
-    globalSection.version = 1;
-    sections =
-      {
-        "*" = {
-          # The cpu's integrated gpu shows up as a second device, it would only slow the model down
-          device = cfg.device;
-          c = cfg.contextSize;
-          # Leaves out the vision part, it costs vram and coding doesn't need it
-          no-mmproj = true;
-          # Gives the vram back, to games for example, while nothing asks for the model
-          sleep-idle-seconds = cfg.idleSeconds;
-        };
+  package = withQwen4 (
+    if cfg.backend == "rocm"
+    then
+      pkgs.llama-cpp.override {
+        rocmSupport = true;
+        rocmGpuTargets = config.${namespace}.hardware.rocm.targets;
       }
-      // listToAttrs (map (m: nameValuePair m.model ({hf-repo = m.model;} // m.settings)) cfg.models);
-  });
+    else pkgs.llama-cpp-vulkan
+  );
 
-  # llama.cpp renames a preset that has a quantization tag: the tag is uppercased and only its last `-` or `.` part
-  # stays, so `repo:UD-IQ4_XS` is served as `repo:IQ4_XS` (canonical_tag in common/preset.cpp)
+  # llama.cpp downloads a model into its cache the first time it is asked for
+  arguments = m:
+    {
+      hf-repo = m.model;
+      # The cpu's integrated gpu shows up as a second device, it would only slow the model down
+      device = cfg.device;
+      c = cfg.contextSize;
+      # Leaves out the vision part, it costs vram and coding doesn't need it
+      no-mmproj = true;
+    }
+    // m.settings;
+
+  command = m:
+    escapeShellArgs ([(getExe' package "llama-server") "--host" "127.0.0.1"]
+      ++ lib.concatLists (lib.mapAttrsToList (name: value: let
+        option =
+          if builtins.stringLength name > 1
+          then "--${name}"
+          else "-${name}";
+      in
+        if value == true
+        then [option]
+        else optionals (value != false) [option (toString value)])
+      (arguments m)))
+    + " --port \${PORT}";
+
+  # The ids llama.cpp's router served the models under, which clients know them by: the quantization tag is
+  # uppercased and only its last `-` or `.` part stays, so `repo:UD-IQ4_XS` is `repo:IQ4_XS` (canonical_tag in
+  # common/preset.cpp)
   model = types.submodule {
     options = {
       model = mkOption {
@@ -138,10 +156,14 @@ in {
       description = "Seconds without requests after which a model leaves the gpu";
     };
 
-    openFirewall = mkOption {
-      type = types.bool;
-      default = false;
-      description = "Listen on the network instead of only on this machine, for the other machines at home and over the vpn";
+    clients = mkOption {
+      type = types.listOf types.str;
+      default = [];
+      example = ["192.168.1.3"];
+      description = ''
+        The IPv4 addresses of the other machines allowed to reach the api, besides this machine itself. Meant for the one
+        machine that wakes this one, a client talking to it directly would skip waking it
+      '';
     };
   };
 
@@ -157,35 +179,41 @@ in {
       }
     ];
 
-    services.llama-cpp = {
+    # llama-swap runs one model at a time, two don't fit in the vram together. Other modules add theirs, like
+    # stable-diffusion-cpp's image model, and get the gpu the same way
+    services.llama-swap = {
       enable = true;
-      inherit (cfg) openFirewall;
-      package = withQwen4 (
-        if cfg.backend == "rocm"
-        then
-          pkgs.llama-cpp.override {
-            rocmSupport = true;
-            rocmGpuTargets = config.${namespace}.hardware.rocm.targets;
-          }
-        else pkgs.llama-cpp-vulkan
-      );
+      inherit (cfg) port;
+      listenAddress =
+        if cfg.clients != []
+        then "0.0.0.0"
+        else "127.0.0.1";
 
       settings = {
-        host =
-          if cfg.openFirewall
-          then "0.0.0.0"
-          else "127.0.0.1";
-        inherit (cfg) port;
-        models-preset = presets;
-        # Two models don't fit in the vram together
-        models-max = 1;
+        # Loading a model from disk, the first request for one also downloads it
+        healthCheckTimeout = 600;
+        models = listToAttrs (map (m:
+          nameValuePair (servedName m.model) {
+            cmd = command m;
+            ttl = cfg.idleSeconds;
+          })
+        cfg.models);
       };
     };
 
-    systemd.services.llama-cpp.serviceConfig = {
-      # For the gpu's render nodes, and for /proc/meminfo, which llama.cpp reads to fit a model in memory
-      SupplementaryGroups = ["render"];
-      ProcSubset = lib.mkForce "all";
+    networking.firewall.extraCommands = concatMapStrings (client: ''
+      iptables -A nixos-fw -p tcp -s ${client} --dport ${toString cfg.port} -j nixos-fw-accept
+    '') cfg.clients;
+
+    systemd.services.llama-swap = {
+      # Where llama.cpp's own service kept the models, so they aren't downloaded again
+      environment.LLAMA_CACHE = lib.mkForce "/var/cache/llama-cpp";
+      serviceConfig = {
+        CacheDirectory = lib.mkForce "llama-cpp";
+        # For the gpu's render nodes, and for /proc/meminfo, which llama.cpp reads to fit a model in memory
+        SupplementaryGroups = ["render"];
+        ProcSubset = lib.mkForce "all";
+      };
     };
   };
 }
