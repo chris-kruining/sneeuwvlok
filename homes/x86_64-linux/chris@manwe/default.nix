@@ -19,12 +19,10 @@
     shell = {
       corePkgs.enable = true;
 
-      # Always running, also while orome is off. orome's TUI attaches with `herdr --remote chris@manwe`,
-      # the app on orome and the phone list manwe after `hc machine add chris@manwe` (in the app: add machine)
+      # Always running, also while orome is off. orome's TUI attaches with `herdr --remote chris@manwe`
       toolset.herdr = {
         enable = true;
         server.enable = true;
-        core.enable = true;
       };
     };
 
@@ -50,6 +48,7 @@
       brickforge.enable = true;
       discord.enable = true;
       haruna.enable = true;
+      herdr.enable = true;
       sweethome3d.enable = true;
       ladybird.enable = true;
       matrix.enable = true;

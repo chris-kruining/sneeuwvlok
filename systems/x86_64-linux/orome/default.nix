@@ -177,6 +177,12 @@ in {
     services = {
       networking.ssh.enable = true;
       virtualisation.podman.enable = true;
+
+      development.herdr-core = {
+        enable = true;
+        user = "chris";
+      };
+
       networking.awsvpnclient.enable = true;
 
       networking.wireguard.tunnels.thuis = {

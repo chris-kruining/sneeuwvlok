@@ -100,10 +100,7 @@ in {
 
     shell = {
       corePkgs.enable = true;
-      toolset.herdr = {
-        enable = true;
-        app.enable = true;
-      };
+      toolset.herdr.enable = true;
     };
 
     themes.enable = true;
@@ -122,6 +119,7 @@ in {
     application = {
       bitwarden.enable = true;
       helium.enable = true;
+      herdr.enable = true;
       onlyoffice.enable = true;
       thunderbird.enable = true;
       studio.enable = true;

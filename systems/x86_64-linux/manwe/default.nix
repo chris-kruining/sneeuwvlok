@@ -97,6 +97,13 @@ in {
     # Builds the dependencies of ulmo's pipelines, ulmo wakes it for that
     services.development.ci-deps.builderFor = ["ulmo"];
 
+    # The app on orome and the phone list manwe after `hc machine add chris@manwe` (in the app: add machine)
+    services.development.herdr-core = {
+      enable = true;
+      user = "chris";
+      boot = true;
+    };
+
     # Local models, crush on orome codes with the first, home assistant talks with the second, Qwen4 is on trial
     services.development.llama-cpp = {
       enable = true;
