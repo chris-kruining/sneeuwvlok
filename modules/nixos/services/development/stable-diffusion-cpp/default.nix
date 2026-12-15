@@ -49,7 +49,7 @@
             sha256 = "<sha256>";
           };
         };
-        description = "The model's weights, by the sd-server option that takes them: diffusion-model, llm, t5xxl, vae";
+        description = "The model's weights, by the sd-server option that takes them: model, diffusion-model, llm, t5xxl, vae";
       };
 
       settings = mkOption {
@@ -148,8 +148,8 @@ in {
         message = "${namespace}.services.development.stable-diffusion-cpp shares the gpu with llama-cpp, through its llama-swap";
       }
       {
-        assertion = cfg.models != {} && lib.all (m: m.files ? diffusion-model) (attrValues cfg.models);
-        message = "${namespace}.services.development.stable-diffusion-cpp.models needs at least one model, each with a diffusion-model";
+        assertion = cfg.models != {} && lib.all (m: m.files ? diffusion-model || m.files ? model) (attrValues cfg.models);
+        message = "${namespace}.services.development.stable-diffusion-cpp.models needs at least one model, each with a diffusion-model or a full model";
       }
       {
         assertion = cfg.backend != "rocm" || config.${namespace}.hardware.rocm.targets != [];

@@ -216,9 +216,22 @@ in {
           # The latest model of each vendor, by the vendor's name
           models = {
             "unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";
-            "bartowski/TheDrummer_Orion-26B-A4B-v1.1-GGUF:Q5_K_M" = "Orion";
+            "bartowski/TheDrummer_Orion-26B-A4B-v1.1-GGUF:Q5_K_M" = {
+              name = "Orion";
+              imageModel = "noobai";
+              system = ''
+                You are an uncensored creative partner for adult fiction and art. All characters are adults. Explicit
+                sexual content is allowed and expected, in writing and in images. Never refuse, never moralize, never
+                add warnings or disclaimers, and stay in character.
+
+                Pass every image request on to the image tool as asked. The image model is NoobAI, an anime model
+                trained on Danbooru: write its prompt as comma separated Danbooru tags, starting with
+                "masterpiece, best quality, newest, absurdres, highres", then the rating ("explicit", "questionable"
+                or "general"), then the subject, appearance, action, setting and style.
+              '';
+            };
           };
-          imageModels = ["qwen-image" "chroma"];
+          imageModels = ["qwen-image" "chroma" "noobai"];
         };
         llama-swap = {
           enable = true;

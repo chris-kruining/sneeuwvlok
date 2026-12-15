@@ -30,6 +30,31 @@
   served = concatMap (model: [model] ++ map (variant: "${model}:${variant}") llama-swap.variants) (attrNames llama-swap.models);
   shown = id: cfg.models ? ${id};
 
+  model = types.submodule {
+    options = {
+      name = mkOption {
+        type = types.str;
+        description = "The name it is shown under";
+      };
+
+      system = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Its system prompt, before the one of a chat";
+      };
+
+      imageModel = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "The image model a chat with it starts with, one of imageModels";
+      };
+    };
+  };
+
+  params = m: lib.optionalAttrs (m.system or null != null) {inherit (m) system;};
+  meta = m: lib.optionalAttrs (m.imageModel or null != null) {imageModelId = "${imageConnection}:${m.imageModel}";};
+  merge = column: "(coalesce(nullif(model.${column}, 'null'), '{}')::jsonb || excluded.${column}::jsonb)::text";
+
   quote = value: "'${replaceStrings ["'"] ["''"] value}'";
 
   imageConnection = "llama-swap";
@@ -79,11 +104,19 @@
     begin;
 
     insert into model (id, user_id, name, params, meta, is_active, created_at, updated_at)
-    select id, ''', name, '{}', '{}', active, now, now
+    select id, ''', name, params, meta, active, now, now
     from (values
-      ${values (id: "(${quote id}, ${quote (cfg.models.${id} or id)}, ${lib.boolToString (shown id)})") served}
-    ) as m(id, name, active), (select extract(epoch from now())::bigint as now) as t
-    on conflict (id) do update set name = excluded.name, is_active = excluded.is_active, updated_at = excluded.updated_at;
+      ${values (id: let
+        m = cfg.models.${id} or {name = id;};
+      in "(${quote id}, ${quote m.name}, ${quote (builtins.toJSON (params m))}, ${quote (builtins.toJSON (meta m))}, ${lib.boolToString (shown id)})")
+      served}
+    ) as m(id, name, params, meta, active), (select extract(epoch from now())::bigint as now) as t
+    on conflict (id) do update set
+      name = excluded.name,
+      params = ${merge "params"},
+      meta = ${merge "meta"},
+      is_active = excluded.is_active,
+      updated_at = excluded.updated_at;
     ${optionalString (cfg.models != {}) ''
 
       insert into access_grant (id, resource_type, resource_id, principal_type, principal_id, permission, created_at)
@@ -114,10 +147,10 @@ in {
     };
 
     models = mkOption {
-      type = types.attrsOf types.str;
+      type = types.attrsOf (types.coercedTo types.str (name: {inherit name;}) model);
       default = {};
       example = {"unsloth/Qwen4-35B-A3B-GGUF:IQ4_XS" = "Qwen";};
-      description = "The models of llama-swap to offer, with the name they are shown under. Every other one is hidden";
+      description = "The models of llama-swap to offer, with the name they are shown under or their settings. Every other one is hidden";
     };
 
     imageModels = mkOption {
@@ -146,6 +179,10 @@ in {
       {
         assertion = lib.all (id: lib.elem id llama-swap.imageModels) cfg.imageModels;
         message = "${namespace}.services.development.open-webui.imageModels has a model that isn't one of llama-swap's image models";
+      }
+      {
+        assertion = lib.all (m: m.imageModel == null || lib.elem m.imageModel cfg.imageModels) (attrValues cfg.models);
+        message = "${namespace}.services.development.open-webui.models has an imageModel that isn't one of its imageModels";
       }
     ];
 

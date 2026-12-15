@@ -135,6 +135,7 @@ in {
         {
           model = "bartowski/TheDrummer_Orion-26B-A4B-v1.1-GGUF:Q5_K_M";
           settings = {
+            reasoning-budget = 0;
             cpu-moe = true;
             moe-cache-mib = 7168;
             c = 32768;
@@ -197,6 +198,25 @@ in {
           steps = 28;
           cfg-scale = 4.0;
           sampling-method = "euler";
+        };
+      };
+
+      models.noobai = {
+        files = {
+          model = {
+            url = hf "Laxhar/noobai-XL-1.1" "814a274af2b8097c0828819d561ec74c7d0c6cea" "NoobAI-XL-v1.1.safetensors";
+            sha256 = "6681e8e4b134c81f16533acedb0d406d7e5e366e1624b4105178c64d00b05d51";
+          };
+          vae = {
+            url = hf "madebyollin/sdxl-vae-fp16-fix" "207b116dae70ace3637169f1ddd2434b91b3a8cd" "sdxl_vae.safetensors";
+            sha256 = "235745af8d86bf4a4c1b5b4f529868b37019a10f7c0b2e79ad0abca3a22bc6e1";
+          };
+        };
+        settings = {
+          negative-prompt = "worst quality, old, early, low quality, lowres, signature, username, logo, bad hands, mutated hands";
+          steps = 28;
+          cfg-scale = 5.5;
+          sampling-method = "euler_a";
         };
       };
 
