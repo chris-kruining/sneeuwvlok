@@ -72,7 +72,6 @@ in {
 
   config = {
     home.sessionVariables = {
-      SHELL = cfg.shell;
       EDITOR = cfg.editor;
       TERMINAL = cfg.terminal;
       BROWSER = cfg.browser;
