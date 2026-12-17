@@ -391,7 +391,10 @@ in {
         };
       };
 
-      web.brickforge.enable = true;
+      web = {
+        brickforge.enable = true;
+        searxng.enable = true;
+      };
     };
 
     editor = {

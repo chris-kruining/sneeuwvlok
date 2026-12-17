@@ -11,6 +11,7 @@
   zitadel = config.${namespace}.services.authentication.zitadel;
   oidc = zitadel.organization.nix.project.ulmo.application.open_webui;
   llama-swap = config.${namespace}.services.development.llama-swap;
+  searxng = config.${namespace}.services.web.searxng;
 
   rootUrl = "https://${cfg.domain}";
   callback = "${rootUrl}/oauth/oidc/login/callback";
@@ -281,10 +282,19 @@ in {
           OAUTH_ALLOWED_ROLES = concatStringsSep "," (attrValues roles);
           OAUTH_ADMIN_ROLES = roles.admin;
 
-          # A web_search tool the model calls itself, with its own query, so query generation can stay off
+          # A web_search tool the model calls itself, with its own query, so query generation can stay off. SearXNG
+          # when this machine runs it, duckduckgo rate limits as soon as the model searches a bit
           ENABLE_WEB_SEARCH = "True";
-          WEB_SEARCH_ENGINE = "duckduckgo";
-
+        }
+        // (
+          if searxng.enable
+          then {
+            WEB_SEARCH_ENGINE = "searxng";
+            SEARXNG_QUERY_URL = "http://127.0.0.1:${toString searxng.port}/search?q=<query>";
+          }
+          else {WEB_SEARCH_ENGINE = "duckduckgo";}
+        )
+        // {
           # These tools are on in a new chat, a model's own defaultFeatureIds still win
           DEFAULT_MODEL_METADATA = builtins.toJSON {
             defaultFeatureIds = ["web_search"] ++ lib.optional (cfg.imageModels != []) "image_generation";
