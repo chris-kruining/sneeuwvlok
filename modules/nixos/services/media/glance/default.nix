@@ -90,6 +90,11 @@ in {
                       title = "Open WebUI";
                       url = "https://${config.${namespace}.services.development.open-webui.domain}";
                       icon = "sh:open-webui";
+                    }
+                    ++ lib.optional config.${namespace}.services.web.searxng.enable {
+                      title = "SearXNG";
+                      url = "https://${config.${namespace}.services.web.searxng.domain}";
+                      icon = "sh:searxng";
                     };
                   }
                   {
