@@ -91,10 +91,20 @@ in {
                       url = "https://${config.${namespace}.services.development.open-webui.domain}";
                       icon = "sh:open-webui";
                     }
+                    ++ lib.optional config.${namespace}.services.development.llama-swap.enable {
+                      title = "llama-swap";
+                      url = "http://${config.networking.hostName}:${builtins.toString config.${namespace}.services.development.llama-swap.port}";
+                      icon = "sh:llama-cpp";
+                    }
                     ++ lib.optional config.${namespace}.services.web.searxng.enable {
                       title = "SearXNG";
                       url = "https://${config.${namespace}.services.web.searxng.domain}";
                       icon = "sh:searxng";
+                    }
+                    ++ lib.optional config.${namespace}.services.web.brickforge.enable {
+                      title = "BrickForge";
+                      url = "https://brickforge.kruining.eu";
+                      icon = "https://brickforge.kruining.eu/icon.svg";
                     };
                   }
                   {
