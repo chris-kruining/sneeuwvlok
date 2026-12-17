@@ -15,22 +15,32 @@ in {
     port = mkOption {
       type = types.port;
       default = 5040;
-      description = "The loopback port SearXNG listens on";
+      description = "The port SearXNG listens on";
+    };
+
+    openFirewall = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Listen on the network instead of only on this machine, for clients at home and over the vpn";
     };
   };
 
   config = mkIf cfg.enable {
+    networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [cfg.port];
+
     services.searx = {
       enable = true;
       environmentFile = config.sops.templates."searxng/secret.env".path;
 
       settings = {
         server = {
-          bind_address = "127.0.0.1";
+          bind_address =
+            if cfg.openFirewall
+            then "0.0.0.0"
+            else "127.0.0.1";
           inherit (cfg) port;
-          base_url = "http://127.0.0.1:${toString cfg.port}/";
           secret_key = "$SEARXNG_SECRET_KEY";
-          # Only reachable from this machine, the limiter is for bots on the internet
+          # Only reachable from home and the vpn, the limiter is for bots on the internet
           limiter = false;
           image_proxy = false;
         };

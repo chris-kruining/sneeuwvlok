@@ -393,7 +393,10 @@ in {
 
       web = {
         brickforge.enable = true;
-        searxng.enable = true;
+        searxng = {
+          enable = true;
+          openFirewall = true;
+        };
       };
     };
 
