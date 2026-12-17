@@ -191,6 +191,9 @@ in {
     ];
 
     ${namespace}.services = {
+      # Open WebUI's web search engine
+      web.searxng.enable = true;
+
       authentication.zitadel.organization.nix = {
         project.ulmo = {
           role = genAttrs (attrValues roles) (_: {group = "open-webui";});
@@ -282,19 +285,11 @@ in {
           OAUTH_ALLOWED_ROLES = concatStringsSep "," (attrValues roles);
           OAUTH_ADMIN_ROLES = roles.admin;
 
-          # A web_search tool the model calls itself, with its own query, so query generation can stay off. SearXNG
-          # when this machine runs it, duckduckgo rate limits as soon as the model searches a bit
+          # A web_search tool the model calls itself, with its own query, so query generation can stay off
           ENABLE_WEB_SEARCH = "True";
-        }
-        // (
-          if searxng.enable
-          then {
-            WEB_SEARCH_ENGINE = "searxng";
-            SEARXNG_QUERY_URL = "http://127.0.0.1:${toString searxng.port}/search?q=<query>";
-          }
-          else {WEB_SEARCH_ENGINE = "duckduckgo";}
-        )
-        // {
+          WEB_SEARCH_ENGINE = "searxng";
+          SEARXNG_QUERY_URL = "http://127.0.0.1:${toString searxng.port}/search?q=<query>";
+
           # These tools are on in a new chat, a model's own defaultFeatureIds still win
           DEFAULT_MODEL_METADATA = builtins.toJSON {
             defaultFeatureIds = ["web_search"] ++ lib.optional (cfg.imageModels != []) "image_generation";

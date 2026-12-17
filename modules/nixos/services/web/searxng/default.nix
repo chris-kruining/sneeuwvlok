@@ -4,29 +4,40 @@
   namespace,
   ...
 }: let
-  inherit (lib) mkIf mkEnableOption mkOption types;
+  inherit (lib) mkIf mkEnableOption mkOption types concatStringsSep;
 
   cfg = config.${namespace}.services.web.searxng;
   units = ["searx-init.service" "searx.service"];
+
+  # Only from home, on the LAN or through the VPN. The LAN has public IPv6 addresses from this prefix, so private ranges
+  # alone would lock out every device at home that prefers IPv6
+  allowedNetworks = ["private_ranges" "2a0d:6e00:1dc9::/48"];
 in {
   options.${namespace}.services.web.searxng = {
     enable = mkEnableOption "SearXNG, a meta search engine for the local models to search the web with";
 
+    domain = mkOption {
+      type = types.str;
+      default = "search.kruining.eu";
+      description = "The domain caddy serves SearXNG at, for the home network and the vpn only";
+    };
+
     port = mkOption {
       type = types.port;
       default = 5040;
-      description = "The port SearXNG listens on";
-    };
-
-    openFirewall = mkOption {
-      type = types.bool;
-      default = false;
-      description = "Listen on the network instead of only on this machine, for clients at home and over the vpn";
+      description = "The loopback port of SearXNG behind caddy";
     };
   };
 
   config = mkIf cfg.enable {
-    networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [cfg.port];
+    # Its own domain, so its preference cookies don't mix with those of the other services on ulmo. Everyone outside the
+    # allowed networks has the connection dropped before anything is proxied
+    ${namespace}.services.networking.caddy.hosts.${cfg.domain} = ''
+      @outside not remote_ip ${concatStringsSep " " allowedNetworks}
+      abort @outside
+
+      reverse_proxy http://127.0.0.1:${toString cfg.port}
+    '';
 
     services.searx = {
       enable = true;
@@ -34,11 +45,9 @@ in {
 
       settings = {
         server = {
-          bind_address =
-            if cfg.openFirewall
-            then "0.0.0.0"
-            else "127.0.0.1";
+          bind_address = "127.0.0.1";
           inherit (cfg) port;
+          base_url = "https://${cfg.domain}/";
           secret_key = "$SEARXNG_SECRET_KEY";
           # Only reachable from home and the vpn, the limiter is for bots on the internet
           limiter = false;
