@@ -280,13 +280,20 @@ in {
           OAUTH_ROLES_CLAIM = rolesClaim;
           OAUTH_ALLOWED_ROLES = concatStringsSep "," (attrValues roles);
           OAUTH_ADMIN_ROLES = roles.admin;
+
+          # A web_search tool the model calls itself, with its own query, so query generation can stay off
+          ENABLE_WEB_SEARCH = "True";
+          WEB_SEARCH_ENGINE = "duckduckgo";
+
+          # These tools are on in a new chat, a model's own defaultFeatureIds still win
+          DEFAULT_MODEL_METADATA = builtins.toJSON {
+            defaultFeatureIds = ["web_search"] ++ lib.optional (cfg.imageModels != []) "image_generation";
+          };
         }
         // lib.optionalAttrs (cfg.imageModels != []) {
           ENABLE_IMAGE_GENERATION = "True";
           IMAGE_CONNECTIONS = builtins.toJSON imageConnections;
           IMAGE_GENERATION_DEFAULT_MODEL = "${imageConnection}:${builtins.head cfg.imageModels}";
-          # The image tool is on in a new chat, a model's own defaultFeatureIds still win
-          DEFAULT_MODEL_METADATA = builtins.toJSON {defaultFeatureIds = ["image_generation"];};
         };
       };
 
