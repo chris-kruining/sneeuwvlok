@@ -6,6 +6,7 @@ let
   themes = config.${namespace}.themes;
   t = themes.token;
   smith = "${config.home.homeDirectory}/.local/share/brickforge/smith";
+  studio = "${config.home.homeDirectory}/.local/share/brickforge/studio";
 
   # BrickForge's design tokens (its design/tokens.json), the rest stay its dark theme's
   palette = {
@@ -48,6 +49,7 @@ in
         library = {
           auto_update = true;
           folders = [ "${smith}/parts" ];
+          fallback_folders = [ "${studio}/UnOfficial" studio ];
           unofficial = {
             enabled = true;
             freshness = "7d";
