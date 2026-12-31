@@ -192,6 +192,7 @@ in {
     };
 
     sops.templates."glance/secrets.env" = {
+      restartUnits = ["glance.service"];
       # owner = config.services.glance.user;
       # group = config.services.glance.group;
       content = ''
