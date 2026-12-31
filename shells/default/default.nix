@@ -9,6 +9,7 @@ mkShell {
   packages = with pkgs; [
     bash
     sops
+    age
     just
     jq
     yq

@@ -1,6 +1,9 @@
 { lib, pkgs, config, namespace, inputs, system, ... }:
 let
   cfg = config.${namespace}.system.security.sops;
+
+  machine = inputs.self + "/systems/${system}/${config.networking.hostName}";
+  postQuantum = builtins.pathExists (machine + "/age_key.pub");
 in
 {
   imports = [
@@ -15,13 +18,15 @@ in
 
     sops = {
       defaultSopsFormat = "yaml";
-      defaultSopsFile = inputs.self + "/systems/${system}/${config.networking.hostName}/secrets.yml";
+      defaultSopsFile = machine + "/secrets.yml";
 
-      age = {
-        # keyFile = "~/.config/sops/age/keys.txt";
-        # sshKeyPaths = [ "~/.ssh/id_ed25519" ];
-        # generateKey = true;
+      # A machine with a post-quantum age key (age_key.pub next to its config) decrypts with that, `just machine
+      # install` puts it in place from its secret age/key. The others with the age key of their ssh host key
+      age = lib.mkIf postQuantum {
+        keyFile = "/var/lib/sops-nix/key.txt";
+        sshKeyPaths = [ ];
       };
+      gnupg.sshKeyPaths = lib.mkIf postQuantum [ ];
     };
   };
 }

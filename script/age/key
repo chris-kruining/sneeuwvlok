@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# A post-quantum (ML-KEM-768 + X25519) age identity, only its key line. Its public half goes in age_key.pub next to
+# the machine's config and in .sops.yaml: `just vars get <machine> age/key | jq -r . | age-keygen -y`
+age-keygen 2>/dev/null | grep '^AGE-SECRET-KEY-'

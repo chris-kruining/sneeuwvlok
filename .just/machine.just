@@ -133,7 +133,17 @@ install machine:
     args=(--flake "$root#{{ machine }}" --target-host "$target"
       --ssh-option "UserKnownHostsFile=$tmp/known_hosts" --ssh-option StrictHostKeyChecking=yes)
 
-    # Its ssh host key, when the repo knows it: sops decrypts its secrets with it from the first boot, so no install without it
+    # Its post-quantum age key, when the repo knows it: sops decrypts its secrets with it from the first boot, so no install without it
+    if [ -f "$dir/age_key.pub" ]; then
+        key=$(secret '["age"]["key"]') || { echo "Its age key isn't in its secrets (age/key), it can't decrypt them without it"; exit 1; }
+        install -d -m 700 "$tmp/extra/var/lib/sops-nix"
+        (umask 077 && printf '%s\n' "$key" > "$tmp/extra/var/lib/sops-nix/key.txt")
+        [ "$(age-keygen -y "$tmp/extra/var/lib/sops-nix/key.txt")" = "$(cat "$dir/age_key.pub")" ] \
+            || { echo "The age key in its secrets doesn't load, or doesn't match age_key.pub"; exit 1; }
+    fi
+
+    # Its ssh host key, when the repo knows it: every machine trusts it as this one. Without a post-quantum age key sops
+    # decrypts its secrets with it from the first boot as well
     if [ -f "$dir/ssh_host_ed25519_key.pub" ]; then
         key=$(secret '["ssh"]["host_ed25519_key"]') || { echo "Its host key isn't in its secrets (ssh/host_ed25519_key), it can't decrypt them without it"; exit 1; }
         install -d -m 755 "$tmp/extra/etc/ssh"
@@ -142,6 +152,9 @@ install machine:
         [ "$(ssh-keygen -y -f "$tmp/extra/etc/ssh/ssh_host_ed25519_key" | cut -d' ' -f1-2)" = "$(cut -d' ' -f1-2 "$dir/ssh_host_ed25519_key.pub")" ] \
             || { echo "The host key in its secrets doesn't load, or doesn't match ssh_host_ed25519_key.pub"; exit 1; }
         cp "$dir/ssh_host_ed25519_key.pub" "$tmp/extra/etc/ssh/"
+    fi
+
+    if [ -d "$tmp/extra" ]; then
         args+=(--extra-files "$tmp/extra")
     fi
 
