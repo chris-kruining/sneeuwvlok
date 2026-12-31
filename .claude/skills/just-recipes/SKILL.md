@@ -30,7 +30,7 @@ The tools (`sops`, `just`, `yq`, `pwgen`, `nom`, …) come from the devshell (`s
 just vars get ulmo synapse/shared_secret
 ```
 
-The admin age key (`age1pq13mvg0…`, post-quantum, the one that reads and writes every machine's secrets) is in `~/.config/sops/age/keys.txt`, where sops finds it by itself. Its source is a secure note in Bitwarden, see orome's readme. The classic admin key (`age1jmrmdw4k…`) next to it only still reads tulkas' secrets, until tulkas has a post-quantum key.
+The admin age key (`age1pq13mvg0…`, post-quantum, the one that reads and writes every machine's secrets) is in `~/.config/sops/age/keys.txt`, where sops finds it by itself. Its source is a secure note in Bitwarden, see orome's readme.
 
 A machine decrypts its secrets with its own post-quantum age key: the private half is its secret `age/key` (`script/age/key` generates one), the public half `age_key.pub` next to its config and its rule in `.sops.yaml`. `just machine install` puts it in `/var/lib/sops-nix/key.txt`. A `.sops.yaml` rule takes post-quantum or classic keys, never both: sops doesn't refuse the mix the way age does. After changing a file's recipients, `sops rotate -i` it as well: `updatekeys` keeps the data key, whose classic wrapping is still in the git history.
 
