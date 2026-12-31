@@ -248,7 +248,7 @@ in {
               # of forgejo/action_runner_token hex encoded, so update it when rotating that secret
               server.connections.default = {
                 url = "https://${domain}";
-                uuid = "62343864-3834-6338-3664-663665666338";
+                uuid = "38326631-3838-3033-3035-613939626236";
               };
             };
 
