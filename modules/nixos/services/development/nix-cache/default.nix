@@ -178,6 +178,6 @@ in {
 
     systemd.timers.nix-cache-build.timerConfig.Persistent = true;
 
-    sops.secrets."nix_cache/signing_key" = {};
+    sops.secrets."nix_cache/signing_key".restartUnits = ["harmonia.service"];
   };
 }
