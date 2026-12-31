@@ -163,5 +163,9 @@ in
         apiKeyFile = config.sops.secrets."${name}/apikey".path;
       }));
     };
+
+    sops.secrets = arrs |> lib.mapAttrs' (name: _: lib.nameValuePair "${name}/apikey" {
+      restartUnits = ["prometheus-exportarr-${name}-exporter.service"];
+    });
   };
 }
