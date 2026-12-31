@@ -58,6 +58,15 @@ in
           '';
         });
       })
+
+      # nixpkgs' pipewire carries a libcamera 0.8 fix for 1.6.11, Jovian's 1.6.12 on top of it already has it and the patch fails
+      (final: prev: {
+        jovianPackages = prev.jovianPackages.overrideScope (jfinal: jprev: {
+          pipewire = jprev.pipewire.overrideAttrs (old: {
+            patches = builtins.filter (p: !lib.hasSuffix "libcamera-0.8-compat.patch" (toString p)) (old.patches or []);
+          });
+        });
+      })
     ];
   };
 }
