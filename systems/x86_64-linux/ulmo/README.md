@@ -14,5 +14,12 @@ just vars get ulmo age/key | jq -r . | ssh ulmo 'sudo install -d -m 700 /var/lib
 
 # Host key
 
-The private key is in `secrets.yml` (`ssh/host_ed25519_key`), the public key is `ssh_host_ed25519_key.pub`, which every
-machine trusts as ulmo.
+The private keys are in `secrets.yml` (`ssh/host_ed25519_key`, `ssh/host_mldsa44_ed25519_key`), the public keys are
+`ssh_host_ed25519_key.pub` and `ssh_host_mldsa44_ed25519_key.pub`, which every machine trusts as ulmo. The machines of
+this flake prefer the post-quantum one. On a machine that doesn't get its known hosts from this flake (windows, wsl, the
+phone), trust the new keys after a change. They have to match the files:
+
+```sh
+ssh-keygen -R ulmo && ssh-keygen -R git.amarth.cloud
+ssh-keyscan -t ed25519,mldsa44-ed25519 ulmo git.amarth.cloud
+```

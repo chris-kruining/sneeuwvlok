@@ -3,13 +3,17 @@ let
   inherit (lib.modules) mkIf mkMerge;
   inherit (lib.options) mkEnableOption mkOption;
   inherit (lib.types) listOf str;
-  inherit (lib.attrsets) genAttrs attrNames mapAttrs filterAttrs;
+  inherit (lib.attrsets) genAttrs attrNames mapAttrs mapAttrs' nameValuePair filterAttrs;
+  inherit (lib.strings) concatStringsSep;
 
   cfg = config.${namespace}.services.networking.ssh;
 
   # Every machine whose public host key is in the repo, next to its config
   machines = inputs.self + "/systems/${system}";
-  hostKeys = filterAttrs (name: type: type == "directory" && builtins.pathExists (machines + "/${name}/ssh_host_ed25519_key.pub")) (builtins.readDir machines);
+  withKey = key: filterAttrs (name: type: type == "directory" && builtins.pathExists (machines + "/${name}/${key}")) (builtins.readDir machines);
+  hostKeys = withKey "ssh_host_ed25519_key.pub";
+  # Post-quantum (ML-DSA-44 + Ed25519) host keys, ssh prefers them for these machines over the ed25519 one
+  mldsaHostKeys = withKey "ssh_host_mldsa44_ed25519_key.pub";
 in
 {
   options.${namespace}.services.networking.ssh = {
@@ -33,7 +37,16 @@ in
       # So `ssh <machine>` trusts the machine without asking, on every machine
       programs.ssh.knownHosts = mapAttrs (name: _: {
         publicKeyFile = machines + "/${name}/ssh_host_ed25519_key.pub";
-      }) hostKeys;
+      }) hostKeys // mapAttrs' (name: _: nameValuePair "${name}-mldsa44" {
+        hostNames = [ name ];
+        publicKeyFile = machines + "/${name}/ssh_host_mldsa44_ed25519_key.pub";
+      }) mldsaHostKeys;
+
+      # Among the known keys of a host ssh picks by its default order, which has ed25519 before ML-DSA
+      programs.ssh.extraConfig = lib.mkIf (mldsaHostKeys != { }) ''
+        Host ${concatStringsSep " " (attrNames mldsaHostKeys)}
+          HostKeyAlgorithms ^ssh-mldsa44-ed25519
+      '';
     }
 
     (mkIf cfg.enable {

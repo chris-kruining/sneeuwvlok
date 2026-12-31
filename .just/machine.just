@@ -154,6 +154,16 @@ install machine:
         cp "$dir/ssh_host_ed25519_key.pub" "$tmp/extra/etc/ssh/"
     fi
 
+    # Its post-quantum host key, when the repo knows it
+    if [ -f "$dir/ssh_host_mldsa44_ed25519_key.pub" ]; then
+        key=$(secret '["ssh"]["host_mldsa44_ed25519_key"]') || { echo "Its post-quantum host key isn't in its secrets (ssh/host_mldsa44_ed25519_key)"; exit 1; }
+        install -d -m 755 "$tmp/extra/etc/ssh"
+        (umask 077 && printf '%s\n' "$key" > "$tmp/extra/etc/ssh/ssh_host_mldsa44_ed25519_key")
+        [ "$(ssh-keygen -y -f "$tmp/extra/etc/ssh/ssh_host_mldsa44_ed25519_key" | cut -d' ' -f1-2)" = "$(cut -d' ' -f1-2 "$dir/ssh_host_mldsa44_ed25519_key.pub")" ] \
+            || { echo "The post-quantum host key in its secrets doesn't load, or doesn't match ssh_host_mldsa44_ed25519_key.pub"; exit 1; }
+        cp "$dir/ssh_host_mldsa44_ed25519_key.pub" "$tmp/extra/etc/ssh/"
+    fi
+
     if [ -d "$tmp/extra" ]; then
         args+=(--extra-files "$tmp/extra")
     fi
