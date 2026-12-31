@@ -431,7 +431,9 @@ in {
     networking.firewall.allowedTCPPorts = [cfg.port];
 
     # Generated with `just vars generate ulmo`, see script/ci_deps/builder_key
-    sops.secrets."ci_deps/builder_key" = mkIf cfg.builder.enable {};
+    sops.secrets."ci_deps/builder_key" = mkIf cfg.builder.enable {
+      restartUnits = map (r: "ci-deps-store-${r.name}.service") repos;
+    };
 
     systemd = {
       tmpfiles.rules = [
