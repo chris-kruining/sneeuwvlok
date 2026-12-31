@@ -28,7 +28,7 @@ in
       } // lib.optionalAttrs (!config.${namespace}.services.development.nix-cache.enable) {
         # The cache on ulmo, built every night from this flake
         substituters = [ "http://ulmo:5000" ];
-        trusted-public-keys = [ "sneeuwvlok-cache-1:sVizUQcjQ5rygvbX7u8Z324aonsWp4J++db2U55ohvw=" ];
+        trusted-public-keys = [ "sneeuwvlok-cache-1:R/RXGOx0/x86uM2scgi/8uQvL+9vuRQJnzEzQz2LASg=" ];
       };
 
       gc = {
