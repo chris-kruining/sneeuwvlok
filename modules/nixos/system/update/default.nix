@@ -87,8 +87,9 @@ in {
       # For channels, which this repo turned off, the flake ref with `--refresh` already gets the latest main
       upgrade = false;
 
-      # Never build anything here: what isn't in ulmo's cache (yet) means there is no update today
-      flags = ["--max-jobs" "0" "-L"];
+      # Never build anything here: what isn't in ulmo's cache (yet) means there is no update today. The system's own
+      # derivations are marked local-only (`allowSubstitutes = false`), so they are taken from the cache all the same
+      flags = ["--max-jobs" "0" "--option" "always-allow-substitutes" "true" "-L"];
     };
 
     systemd.timers.nixos-upgrade.timerConfig.WakeSystem = cfg.wake;
