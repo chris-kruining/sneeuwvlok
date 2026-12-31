@@ -35,7 +35,7 @@ in {
       firstCut = "2027-01-08";
     };
 
-    sops.secrets."brickforge/feed_key" = {};
+    sops.secrets."brickforge/feed_key".restartUnits = ["brickforge-site.service"];
 
     # Public as brickforge.kruining.eu, the port stays open for the LAN and the VPN
     networking.firewall.allowedTCPPorts = [cfg.port];
