@@ -46,6 +46,7 @@
 
   builderKnownHosts = pkgs.writeText "ci-deps-builder-known-hosts" ''
     ${cfg.builder.host} ${builtins.readFile (inputs.self + "/systems/${system}/${cfg.builder.host}/ssh_host_ed25519_key.pub")}
+    ${cfg.builder.host} ${builtins.readFile (inputs.self + "/systems/${system}/${cfg.builder.host}/ssh_host_mldsa44_ed25519_key.pub")}
   '';
 
   # Wakes the builder and waits a moment for it, the daemons fall back to building here when it doesn't come
@@ -485,7 +486,7 @@ in {
             # ssh for the builder, which only trusts the builder's own host key, from the repo
             path = lib.optionals cfg.builder.enable [pkgs.openssh];
             environment = lib.optionalAttrs cfg.builder.enable {
-              NIX_SSHOPTS = "-o UserKnownHostsFile=${builderKnownHosts} -o StrictHostKeyChecking=yes -o ConnectTimeout=10";
+              NIX_SSHOPTS = "-o UserKnownHostsFile=${builderKnownHosts} -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=^ssh-mldsa44-ed25519 -o ConnectTimeout=10";
             };
 
             serviceConfig = {
