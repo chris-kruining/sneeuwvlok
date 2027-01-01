@@ -9,6 +9,7 @@
   inherit (lib.types) str;
 
   cfg = config.${namespace}.services.media;
+  sonarr = cfg.servarr.sonarr;
 in {
   options.${namespace}.services.media = {
     enable = mkEnableOption "Enable media services";
@@ -64,12 +65,21 @@ in {
         openFirewall = true;
         user = cfg.user;
         group = cfg.group;
-        settings.general.port = 2050;
+        settings = {
+          general.port = 2050;
+          sonarr = mkIf sonarr.enable {
+            ip = "127.0.0.1";
+            inherit (sonarr) port;
+            apikey._secret = config.sops.secrets."sonarr/apikey".path;
+          };
+        };
       };
 
       postgresql = {
         enable = true;
       };
     };
+
+    sops.secrets."sonarr/apikey".restartUnits = mkIf sonarr.enable ["bazarr.service"];
   };
 }
