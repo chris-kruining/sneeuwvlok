@@ -49,7 +49,7 @@
   jovian.hardware.amd.gpu.enableEarlyModesetting = false;
 
   # Its fan curve needs the steamdeck-hwmon driver from Valve's kernel, on the mainline kernel the firmware keeps the fan
-  jovian.devices.steamdeck.enableOsFanControl = false;
+  jovian.hardware.valve.fan-control.enable = false;
 
   system.stateVersion = "23.11";
 }
