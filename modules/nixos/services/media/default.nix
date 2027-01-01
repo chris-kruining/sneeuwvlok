@@ -98,7 +98,7 @@ in {
             use_radarr = radarr.enable;
 
             # The ones that need no account
-            enabled_providers = ["embeddedsubtitles" "gestdown" "tvsubtitles" "yifysubtitles"];
+            enabled_providers = ["embeddedsubtitles" "gestdown" "yifysubtitles"];
 
             serie_default_enabled = true;
             serie_default_profile = subtitleProfile.profileId;
