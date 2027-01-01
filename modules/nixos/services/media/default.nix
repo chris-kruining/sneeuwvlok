@@ -10,6 +10,7 @@
 
   cfg = config.${namespace}.services.media;
   sonarr = cfg.servarr.sonarr;
+  radarr = cfg.servarr.radarr;
 in {
   options.${namespace}.services.media = {
     enable = mkEnableOption "Enable media services";
@@ -66,11 +67,20 @@ in {
         user = cfg.user;
         group = cfg.group;
         settings = {
-          general.port = 2050;
+          general = {
+            port = 2050;
+            use_sonarr = sonarr.enable;
+            use_radarr = radarr.enable;
+          };
           sonarr = mkIf sonarr.enable {
             ip = "127.0.0.1";
             inherit (sonarr) port;
             apikey._secret = config.sops.secrets."sonarr/apikey".path;
+          };
+          radarr = mkIf radarr.enable {
+            ip = "127.0.0.1";
+            inherit (radarr) port;
+            apikey._secret = config.sops.secrets."radarr/apikey".path;
           };
         };
       };
@@ -80,6 +90,9 @@ in {
       };
     };
 
-    sops.secrets."sonarr/apikey".restartUnits = mkIf sonarr.enable ["bazarr.service"];
+    sops.secrets = {
+      "sonarr/apikey".restartUnits = mkIf sonarr.enable ["bazarr.service"];
+      "radarr/apikey".restartUnits = mkIf radarr.enable ["bazarr.service"];
+    };
   };
 }
